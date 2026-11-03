@@ -1,9 +1,9 @@
-"""Serves the voice agent in bot.py to Telnyx phone calls.
+"""Serves the voice agent in agent.py to Telnyx phone calls.
 
 Telnyx opens a WebSocket to /ws for each call, and each call gets its own agent.
 
-Run (terminal 1, from this directory):
-  uv run uvicorn server:app --port 8000
+Run (terminal 1, from the repo root):
+  uv run uvicorn app.server:app --port 8000
 
 Tunnel (terminal 2):
   ngrok http --domain=<your-domain> 8000
@@ -16,6 +16,7 @@ Get <your-domain> from the ngrok dashboard.
 from contextlib import asynccontextmanager
 
 import braintrust
+from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket
 from loguru import logger
 from pipecat.runner.utils import parse_telephony_websocket
@@ -26,7 +27,9 @@ from pipecat.transports.websocket.fastapi import (
 )
 from pipecat.workers.runner import WorkerRunner
 
-from bot import create_worker
+from app.agent import create_worker
+
+load_dotenv(override=True)
 
 TELEPHONY_SAMPLE_RATE = 8000
 

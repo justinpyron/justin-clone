@@ -1,4 +1,4 @@
-"""Tools the voice agent can call."""
+"""Current weather lookup via OpenWeatherMap."""
 
 import os
 from datetime import UTC, datetime

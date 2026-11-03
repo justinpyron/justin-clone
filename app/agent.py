@@ -1,13 +1,10 @@
-"""A minimal voice agent: STT -> LLM -> TTS over the Mac's mic and speakers."""
+"""The voice agent: STT -> LLM -> TTS, independent of the audio transport."""
 
-import asyncio
 import os
 from datetime import datetime
 from pathlib import Path
 
-import braintrust
 from braintrust.integrations.pipecat import BraintrustPipecatObserver
-from dotenv import load_dotenv
 from pipecat.frames.frames import (
     FunctionCallInProgressFrame,
     FunctionCallResultFrame,
@@ -25,12 +22,8 @@ from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
 from pipecat.transports.base_transport import BaseTransport
-from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
-from pipecat.workers.runner import WorkerRunner
 
-from tools import get_current_weather
-
-load_dotenv(override=True)
+from app.tools import TOOLS
 
 SYSTEM_PROMPT = (
     "You are a helpful voice assistant. Keep replies brief. "
@@ -123,9 +116,7 @@ def create_worker(
     llm = create_llm()
     tts = create_tts()
 
-    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
-        LLMContext(tools=[get_current_weather])
-    )
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(LLMContext(tools=TOOLS))
 
     pipeline = Pipeline(
         [
@@ -168,19 +159,3 @@ def create_worker(
             log_turn("Bot", message.content + suffix)
 
     return worker
-
-
-async def main() -> None:
-    braintrust.init_logger(project="pipecat-demo")
-    TRANSCRIPT_PATH.write_text("")
-    transport = LocalAudioTransport(
-        LocalAudioTransportParams(audio_in_enabled=True, audio_out_enabled=True)
-    )
-    worker = create_worker(transport, audio_in_rate=16000, audio_out_rate=24000)
-    runner = WorkerRunner()
-    await runner.add_workers(worker)
-    await runner.run()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
