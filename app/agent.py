@@ -15,7 +15,10 @@ from pipecat.frames.frames import (
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.anthropic.llm import AnthropicLLMService
 from pipecat.services.cartesia.tts import CartesiaTTSService
@@ -24,6 +27,7 @@ from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
 from pipecat.transports.base_transport import BaseTransport
+from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 
 from app.tools import TOOLS
 
@@ -117,7 +121,13 @@ def create_worker(
     llm = create_llm()
     tts = create_tts()
 
-    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(LLMContext(tools=TOOLS))
+    # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
+    # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
+    # adds latency, and Flux then overrides it, so the model is never used.
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+        LLMContext(tools=TOOLS),
+        user_params=LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies()),
+    )
 
     pipeline = Pipeline(
         [
