@@ -13,6 +13,7 @@ Then call your Telnyx number. Its TeXML Bin points Telnyx at wss://<your-domain>
 Get <your-domain> from the ngrok dashboard.
 """
 
+import sys
 from contextlib import asynccontextmanager
 
 import braintrust
@@ -30,6 +31,10 @@ from pipecat.workers.runner import WorkerRunner
 from app.agent import create_worker
 
 load_dotenv(override=True)
+
+# loguru logs at DEBUG by default, which is very noisy.
+logger.remove()  # drop the default DEBUG sink
+logger.add(sys.stderr, level="INFO")  # stderr, INFO and above
 
 TELEPHONY_SAMPLE_RATE = 8000
 

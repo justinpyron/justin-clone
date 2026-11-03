@@ -1,10 +1,9 @@
 """The voice agent: STT -> LLM -> TTS, independent of the audio transport."""
 
 import os
-from datetime import datetime
-from pathlib import Path
 
 from braintrust.integrations.pipecat import BraintrustPipecatObserver
+from loguru import logger
 from pipecat.frames.frames import (
     FunctionCallInProgressFrame,
     FunctionCallResultFrame,
@@ -29,15 +28,9 @@ SYSTEM_PROMPT = (
     "You are a helpful voice assistant. Keep replies brief. "
     "Your replies are spoken aloud, so never use formatting."
 )
-TRANSCRIPT_PATH = Path(__file__).parent / "transcript.log"
 STT_PROVIDER = "deepgram"  # "deepgram" or "cartesia"
 LLM_PROVIDER = "openai"  # "openai" or "anthropic"
 TTS_PROVIDER = "deepgram"  # "deepgram" or "cartesia"
-
-
-def log_turn(speaker: str, text: str) -> None:
-    with TRANSCRIPT_PATH.open("a") as f:
-        f.write(f"{datetime.now():%H:%M:%S} {speaker}: {text}\n")
 
 
 class SingleToolSpanObserver(BraintrustPipecatObserver):
@@ -150,12 +143,12 @@ def create_worker(
 
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
-        log_turn("User", message.content)
+        logger.info(f"User: {message.content}")
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
         if message.content:
             suffix = " [interrupted]" if message.interrupted else ""
-            log_turn("Bot", message.content + suffix)
+            logger.info(f"Bot: {message.content}{suffix}")
 
     return worker

@@ -5,20 +5,25 @@ Run (from the repo root):
 """
 
 import asyncio
+import sys
 
 import braintrust
 from dotenv import load_dotenv
+from loguru import logger
 from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 from pipecat.workers.runner import WorkerRunner
 
-from app.agent import TRANSCRIPT_PATH, create_worker
+from app.agent import create_worker
 
 load_dotenv(override=True)
+
+# loguru logs at DEBUG by default, which is very noisy.
+logger.remove()  # drop the default DEBUG sink
+logger.add(sys.stderr, level="INFO")  # stderr, INFO and above
 
 
 async def main() -> None:
     braintrust.init_logger(project="pipecat-demo")
-    TRANSCRIPT_PATH.write_text("")
     transport = LocalAudioTransport(
         LocalAudioTransportParams(audio_in_enabled=True, audio_out_enabled=True)
     )
