@@ -1,6 +1,8 @@
 """Serves the voice agent in agent.py to Telnyx phone calls.
 
 Telnyx opens a WebSocket to /ws for each call, and each call gets its own agent.
+The TeXML Bin must set bidirectionalCodec="PCMU" (we reply in PCMU) and
+enableReconnect="false" (a reconnect would start a fresh agent mid-call).
 
 Run (terminal 1, from the repo root):
   uv run uvicorn app.server:app --port 8000
@@ -28,7 +30,7 @@ from pipecat.transports.websocket.fastapi import (
 )
 from pipecat.workers.runner import WorkerRunner
 
-from app.agent import create_worker
+from app.agent import create_worker, limit_call_duration
 
 load_dotenv(override=True)
 
@@ -62,11 +64,11 @@ async def ws(websocket: WebSocket):
         f"({call_data.outbound_encoding})"
     )
 
-    # Reply to Telnyx in the same encoding it sends us.
+    # Reply in PCMU, which must match bidirectionalCodec in the TeXML Bin.
     serializer = TelnyxFrameSerializer(
         stream_id=call_data.stream_id,
         outbound_encoding=call_data.outbound_encoding,
-        inbound_encoding=call_data.outbound_encoding,
+        inbound_encoding="PCMU",
         params=TelnyxFrameSerializer.InputParams(auto_hang_up=False),
     )
     transport = FastAPIWebsocketTransport(
@@ -89,4 +91,5 @@ async def ws(websocket: WebSocket):
     async def on_client_disconnected(transport, client):
         await runner.cancel()
 
-    await runner.run()
+    async with limit_call_duration(worker):
+        await runner.run()

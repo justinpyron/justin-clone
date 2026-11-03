@@ -13,7 +13,7 @@ from loguru import logger
 from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 from pipecat.workers.runner import WorkerRunner
 
-from app.agent import create_worker
+from app.agent import create_worker, limit_call_duration
 
 load_dotenv(override=True)
 
@@ -30,7 +30,8 @@ async def main() -> None:
     worker = create_worker(transport, audio_in_rate=16000, audio_out_rate=24000)
     runner = WorkerRunner()
     await runner.add_workers(worker)
-    await runner.run()
+    async with limit_call_duration(worker):
+        await runner.run()
 
 
 if __name__ == "__main__":

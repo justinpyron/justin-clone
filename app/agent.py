@@ -1,10 +1,13 @@
 """The voice agent: STT -> LLM -> TTS, independent of the audio transport."""
 
+import asyncio
 import os
+from contextlib import asynccontextmanager
 
 from braintrust.integrations.pipecat import BraintrustPipecatObserver
 from loguru import logger
 from pipecat.frames.frames import (
+    EndFrame,
     FunctionCallInProgressFrame,
     FunctionCallResultFrame,
     TTSSpeakFrame,
@@ -31,6 +34,11 @@ SYSTEM_PROMPT = (
 STT_PROVIDER = "deepgram"  # "deepgram" or "cartesia"
 LLM_PROVIDER = "openai"  # "openai" or "anthropic"
 TTS_PROVIDER = "deepgram"  # "deepgram" or "cartesia"
+# End the call if nobody speaks for this long.
+IDLE_TIMEOUT_SECS = 90
+# End the call after this long even if the conversation is active. Set the
+# MAX_CALL_SECONDS env var to override it, e.g. a short value to test the goodbye.
+DEFAULT_MAX_CALL_SECONDS = 600
 
 
 class SingleToolSpanObserver(BraintrustPipecatObserver):
@@ -131,6 +139,7 @@ def create_worker(
             enable_metrics=True,
             enable_usage_metrics=True,
         ),
+        idle_timeout_secs=IDLE_TIMEOUT_SECS,
         observers=[SingleToolSpanObserver()],
     )
 
@@ -152,3 +161,21 @@ def create_worker(
             logger.info(f"Bot: {message.content}{suffix}")
 
     return worker
+
+
+async def end_call_after(worker: PipelineWorker, seconds: float) -> None:
+    """Say goodbye and end the call once it has run for `seconds`."""
+    await asyncio.sleep(seconds)
+    logger.info(f"Call reached {seconds} seconds, ending it")
+    await worker.queue_frames([TTSSpeakFrame("I have to go now. Goodbye!"), EndFrame()])
+
+
+@asynccontextmanager
+async def limit_call_duration(worker: PipelineWorker):
+    """Wrap `runner.run()` to end the call after MAX_CALL_SECONDS (default 600)."""
+    seconds = int(os.environ.get("MAX_CALL_SECONDS", DEFAULT_MAX_CALL_SECONDS))
+    timer = asyncio.create_task(end_call_after(worker, seconds))
+    try:
+        yield
+    finally:
+        timer.cancel()
