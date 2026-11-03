@@ -113,8 +113,8 @@ def create_worker(
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(worker, frame):
         await worker.queue_frames([TTSSpeakFrame("Hey, how's it going?")])
-        # TODO: I don't think this gets logged in the Braintrust transcript
-        # (but I do think it gets added to the LLMContext)
+        # The greeting skips the LLM, so Braintrust logs it as a tts_response span rather than
+        # an LLM span. It is also added to the LLMContext, so later LLM spans include it.
 
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
