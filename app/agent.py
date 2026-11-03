@@ -21,11 +21,8 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.anthropic.llm import AnthropicLLMService
-from pipecat.services.cartesia.tts import CartesiaTTSService
-from pipecat.services.cartesia.turns.stt import CartesiaTurnsSTTService
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
-from pipecat.services.openai.responses.llm import OpenAIResponsesLLMService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 
@@ -35,9 +32,8 @@ SYSTEM_PROMPT = (
     "You are a helpful voice assistant. Keep replies brief. "
     "Your replies are spoken aloud, so never use formatting."
 )
-STT_PROVIDER = "deepgram"  # "deepgram" or "cartesia"
-LLM_PROVIDER = "openai"  # "openai" or "anthropic"
-TTS_PROVIDER = "deepgram"  # "deepgram" or "cartesia"
+LLM_MODEL = "claude-haiku-5-5"
+TTS_VOICE = "flux-cole-en"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
@@ -67,59 +63,19 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
         await super().on_push_frame(data)
 
 
-def create_stt():
-    # Both services detect turns themselves, so neither needs a VAD.
-    if STT_PROVIDER == "deepgram":
-        return DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
-    if STT_PROVIDER == "cartesia":
-        return CartesiaTurnsSTTService(api_key=os.environ["CARTESIA_API_KEY"])
-    raise ValueError(f"Unknown STT provider: {STT_PROVIDER}")
-
-
-def create_llm():
-    if LLM_PROVIDER == "openai":
-        return OpenAIResponsesLLMService(
-            api_key=os.environ["OPENAI_API_KEY"],
-            settings=OpenAIResponsesLLMService.Settings(
-                model="gpt-6-luna",
-                system_instruction=SYSTEM_PROMPT,
-            ),
-        )
-    if LLM_PROVIDER == "anthropic":
-        return AnthropicLLMService(
-            api_key=os.environ["ANTHROPIC_API_KEY"],
-            settings=AnthropicLLMService.Settings(
-                model="claude-haiku-5-5",
-                system_instruction=SYSTEM_PROMPT,
-            ),
-        )
-    raise ValueError(f"Unknown LLM provider: {LLM_PROVIDER}")
-
-
-def create_tts():
-    if TTS_PROVIDER == "deepgram":
-        return DeepgramFluxTTSService(
-            api_key=os.environ["DEEPGRAM_API_KEY"],
-            settings=DeepgramFluxTTSService.Settings(voice="flux-cole-en"),
-        )
-    if TTS_PROVIDER == "cartesia":
-        return CartesiaTTSService(
-            api_key=os.environ["CARTESIA_API_KEY"],
-            # Justin clone
-            settings=CartesiaTTSService.Settings(voice="baf9e480-9575-4197-be87-3b08dec59aa4"),
-            # Clive voice
-            # settings=CartesiaTTSService.Settings(voice="b24f41fd-00a3-4cd8-992a-a0c9f13f3ef1"),
-        )
-    raise ValueError(f"Unknown TTS provider: {TTS_PROVIDER}")
-
-
 def create_worker(
     transport: BaseTransport, audio_in_rate: int, audio_out_rate: int
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. The caller runs it."""
-    stt = create_stt()
-    llm = create_llm()
-    tts = create_tts()
+    stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
+    llm = AnthropicLLMService(
+        api_key=os.environ["ANTHROPIC_API_KEY"],
+        settings=AnthropicLLMService.Settings(model=LLM_MODEL, system_instruction=SYSTEM_PROMPT),
+    )
+    tts = DeepgramFluxTTSService(
+        api_key=os.environ["DEEPGRAM_API_KEY"],
+        settings=DeepgramFluxTTSService.Settings(voice=TTS_VOICE),
+    )
 
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
     # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
