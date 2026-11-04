@@ -9,6 +9,8 @@ from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel, ValidationError
 
 TMDB_URL = "https://api.themoviedb.org/3"
+# The most movies a tool lists at once. Short lists are easier to say aloud.
+MAX_MOVIES = 5
 
 
 # ===== Results =====
@@ -33,6 +35,22 @@ class ErrorToolResult(BaseModel):
 class CastMember(BaseModel):
     name: str
     character: str
+
+
+class MovieSummary(BaseModel):
+    title: str
+    year: int | None
+    rating: float
+    overview: str
+
+    @classmethod
+    def from_tmdb(cls, raw: dict) -> "MovieSummary":
+        return cls(
+            title=raw["title"],
+            year=to_year(raw.get("release_date")),
+            rating=round(raw["vote_average"], 1),
+            overview=raw["overview"],
+        )
 
 
 class MovieDetailsToolResult(BaseModel):
@@ -61,6 +79,12 @@ class MovieDetailsToolResult(BaseModel):
         )
 
 
+class RecommendationsToolResult(BaseModel):
+    title: str
+    year: int | None
+    recommendations: list[MovieSummary]
+
+
 # ===== TMDB helpers =====
 
 
@@ -76,6 +100,10 @@ def tmdb_client() -> httpx.AsyncClient:
 def tmdb_tool(tool):
     """Send the result a tool returns to the LLM, or an ErrorToolResult if TMDB fails."""
 
+    # functools.wraps is required. Pipecat builds the LLM's tool schema from a function's name,
+    # signature and docstring. Without it, every decorated tool would be named "wrapper", take
+    # required `args` and `kwargs` parameters, and have no description, so the LLM could not
+    # call any of them correctly.
     @functools.wraps(tool)
     async def wrapper(params: FunctionCallParams, *args, **kwargs):
         try:
@@ -136,3 +164,27 @@ async def get_movie_details(
             return NotFoundToolResult()
         response = await tmdb.get(f"/movie/{movie.id}", params={"append_to_response": "credits"})
     return MovieDetailsToolResult.from_tmdb(response.raise_for_status().json())
+
+
+@tmdb_tool
+async def get_recommendations(
+    params: FunctionCallParams, title: str, year: int | None = None
+) -> RecommendationsToolResult | NotFoundToolResult:
+    """
+    Recommend up to 5 movies similar to one the caller likes, each with its year, rating and plot.
+
+    Args:
+        title: The movie the caller likes, e.g. "Good Will Hunting".
+        year: The release year, to tell apart movies with the same title. Optional.
+    """
+    async with tmdb_client() as tmdb:
+        movie = await resolve_movie(tmdb, title, year)
+        if movie is None:
+            return NotFoundToolResult()
+        response = await tmdb.get(f"/movie/{movie.id}/recommendations")
+    results = response.raise_for_status().json()["results"][:MAX_MOVIES]
+    return RecommendationsToolResult(
+        title=movie.title,
+        year=movie.year,
+        recommendations=[MovieSummary.from_tmdb(result) for result in results],
+    )
