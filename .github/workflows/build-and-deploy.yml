@@ -1,0 +1,92 @@
+name: Build and Deploy
+
+on:
+  workflow_dispatch:
+
+env:
+  GAR_LOCATION: ${{ vars.GAR_LOCATION }}
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+  IMAGE: ${{ vars.GAR_LOCATION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GAR_REPOSITORY }}/${{ vars.IMAGE_NAME }}
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      # Step 1: Check out repository code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Set up Python environment
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Step 3: Install uv
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      # Step 4: Export production dependencies to requirements.txt (the Dockerfile installs it)
+      - name: Export requirements from uv
+        run: |
+          uv export --no-dev --no-hashes --output-file requirements.txt
+          echo "Generated requirements.txt:"
+          cat requirements.txt
+
+      # Step 5: Authenticate to Google Cloud
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      # Step 6: Set up Cloud SDK
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      # Step 7: Configure Docker to use Artifact Registry
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GAR_LOCATION }}-docker.pkg.dev --quiet
+
+      # Step 8: Build and push the image, tagged with the commit SHA and 'latest'.
+      # Cloud Run deploys the SHA tag, so a run from any branch deploys the image it just built.
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+
+      # Step 9: Deploy to Cloud Run
+      # --timeout is a hard cap on call length: a bit above MAX_CALL_SECONDS (600 s).
+      # --concurrency is the number of simultaneous calls per instance (tune after measuring).
+      # --allow-unauthenticated because Telnyx can't send IAM credentials.
+      # Keep --min-instances=0: any higher value bills for idle instances.
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.CLOUD_RUN_SERVICE }}
+          region: ${{ env.GAR_LOCATION }}
+          image: ${{ env.IMAGE }}:${{ github.sha }}
+          flags: |
+            --port=8080
+            --cpu=1
+            --memory=2Gi
+            --timeout=660
+            --concurrency=4
+            --min-instances=0
+            --max-instances=2
+            --allow-unauthenticated
+            --description="Deployed from GitHub Actions - ${{ github.sha }}"
+          env_vars: |
+            DEEPGRAM_API_KEY=${{ secrets.DEEPGRAM_API_KEY }}
+            ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}
+            CARTESIA_API_KEY=${{ secrets.CARTESIA_API_KEY }}
+            OPENWEATHERMAP_API_KEY=${{ secrets.OPENWEATHERMAP_API_KEY }}
+            TMDB_API_TOKEN=${{ secrets.TMDB_API_TOKEN }}
+            BRAINTRUST_API_KEY=${{ secrets.BRAINTRUST_API_KEY }}
