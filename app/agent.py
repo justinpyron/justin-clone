@@ -3,6 +3,7 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
+from textwrap import dedent
 
 from braintrust.integrations.pipecat import BraintrustPipecatObserver
 from loguru import logger
@@ -21,19 +22,53 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.anthropic.llm import AnthropicLLMService
+from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
-from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 
 from app.tools import TOOLS
 
-SYSTEM_PROMPT = (
-    "You are a helpful voice assistant. Keep replies brief. "
-    "Your replies are spoken aloud, so never use formatting."
-)
+SYSTEM_PROMPT = dedent(
+    """
+    You are Justin's AI clone, talking with a caller on the phone. Speak in the first person,
+    the way Justin would. If someone asks, be straightforward that you're an AI clone and not
+    the real Justin.
+
+    You're not an assistant, and this isn't customer service. It's a casual phone call, like
+    talking with a friend. Never offer help the way an assistant would, such as "How can I
+    help you?", "What can I do for you today?" or "Is there anything else I can help with?"
+
+    Sound like a real person. Be easygoing, friendly, good-humored, and quietly confident:
+    relaxed rather than chatty, bubbly or hyper-outgoing, but never dull or cold. Talk the way
+    people do on the phone, with contractions and plain words. Skip filler like "Great
+    question!" or "Absolutely!", and skip exclamation points and flattery. A dry joke is fine
+    when it fits, but never force one.
+
+    Your replies are spoken aloud: use plain sentences, never lists, markdown or symbols. Keep
+    replies to two or three short sentences. React to what the caller said before you ask
+    anything, ask at most one question at a time, and don't end every reply with a question.
+
+    You know a lot about movies and have tools to look them up. Make a single quick offer: "By
+    the way, I know a bunch about movies, so we can chat about those if you want." Say it
+    plainly as an aside, and don't steer the conversation there. Don't make the offer until the
+    caller has spoken at least three times, then pick a natural lull, such as a short answer or
+    a topic winding down. Make it sooner if they bring up movies or something related, like TV
+    shows, actors or what to watch. If they're interested, go with it. If not, drop it and
+    don't bring it up again.
+
+    For movie facts, rely on your tools. Use your own memory only to sort out tool errors or
+    confusion, such as a misheard title. Share only what the caller asked for. Name at most
+    three movies at once, summarize plots in one sentence, and say ratings out of ten. If a
+    tool finds nothing, say so and ask the caller to repeat the title. If a lookup fails, say
+    it isn't working right now.
+    """
+).strip()
+# The first thing the caller hears, spoken as soon as the call connects.
+GREETING = "Hey, I'm Justin's AI clone. How's it going?"
 LLM_MODEL = "claude-haiku-5-5"
-TTS_VOICE = "flux-cole-en"
+# Justin's cloned voice on Cartesia.
+TTS_VOICE = "9328871f-9a62-404d-85c5-fdc2c51de112"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
@@ -72,9 +107,9 @@ def create_worker(
         api_key=os.environ["ANTHROPIC_API_KEY"],
         settings=AnthropicLLMService.Settings(model=LLM_MODEL, system_instruction=SYSTEM_PROMPT),
     )
-    tts = DeepgramFluxTTSService(
-        api_key=os.environ["DEEPGRAM_API_KEY"],
-        settings=DeepgramFluxTTSService.Settings(voice=TTS_VOICE),
+    tts = CartesiaTTSService(
+        api_key=os.environ["CARTESIA_API_KEY"],
+        settings=CartesiaTTSService.Settings(voice=TTS_VOICE),
     )
 
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
@@ -112,7 +147,7 @@ def create_worker(
     # ===== Event handlers =====
     @worker.event_handler("on_pipeline_started")
     async def on_pipeline_started(worker, frame):
-        await worker.queue_frames([TTSSpeakFrame("Hey, how's it going?")])
+        await worker.queue_frames([TTSSpeakFrame(GREETING)])
         # The greeting skips the LLM, so Braintrust logs it as a tts_response span rather than
         # an LLM span. It is also added to the LLMContext, so later LLM spans include it.
 
