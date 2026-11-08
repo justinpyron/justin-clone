@@ -19,6 +19,9 @@ from app.agent import run_call
 
 load_dotenv(override=True)
 
+# Braintrust project that local and eval runs are logged to (app/server.py logs to the prod one).
+BRAINTRUST_PROJECT = "justin-clone-dev"
+
 # create_transport() picks the entry that matches whoever connects: the browser UI
 # (webrtc) or the eval harness (eval).
 transport_params = {
@@ -34,5 +37,5 @@ async def bot(runner_args: RunnerArguments) -> None:
 
 
 if __name__ == "__main__":
-    braintrust.init_logger(project="pipecat-demo")
+    braintrust.init_logger(project=BRAINTRUST_PROJECT)
     main()

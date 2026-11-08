@@ -38,11 +38,13 @@ logger.remove()  # drop the default DEBUG sink
 logger.add(sys.stderr, level="INFO")  # stderr, INFO and above
 
 TELEPHONY_SAMPLE_RATE = 8000
+# Braintrust project that production calls are logged to (local.py logs to the dev one).
+BRAINTRUST_PROJECT = "justin-clone-prod"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    braintrust.init_logger(project="pipecat-demo")
+    braintrust.init_logger(project=BRAINTRUST_PROJECT)
     yield
 
 
