@@ -16,7 +16,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
-    "pipecat-ai[local]>=1.15.0",
+    "pipecat-ai[local,runner,webrtc]>=1.15.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.4.1.post1",

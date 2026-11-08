@@ -9,7 +9,6 @@ are not part of `pytest`.
 ```
 evals/
   README.md
-  bot.py           # the agent on the eval transport (added when first needed)
   manifest.yaml    # suite manifest (added when we build the suite)
   scenarios/
     scripted/      # the user's turns are written out; one file per behavior area
@@ -22,6 +21,9 @@ evals/
   scenario's ID is `<file name>/<scenario name>`.
 - `runs/` is output only. Nothing in it is kept, so it can be deleted at any time.
   Ad-hoc `pipecat eval run` output goes in `runs/adhoc/`; suites write `runs/<timestamp>/`.
+
+The agent under test is the one `local.py` serves: Pipecat's dev runner, which also hosts the
+browser playground. Its `"eval"` transport accepts the harness at `ws://localhost:7860/ws`.
 
 ## Prerequisites
 

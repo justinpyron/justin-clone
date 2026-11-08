@@ -28,9 +28,8 @@ from pipecat.transports.websocket.fastapi import (
     FastAPIWebsocketParams,
     FastAPIWebsocketTransport,
 )
-from pipecat.workers.runner import WorkerRunner
 
-from app.agent import create_worker, limit_call_duration
+from app.agent import run_call
 
 load_dotenv(override=True)
 
@@ -77,19 +76,8 @@ async def ws(websocket: WebSocket):
             audio_in_enabled=True, audio_out_enabled=True, serializer=serializer
         ),
     )
-    worker = create_worker(
+    await run_call(
         transport,
         audio_in_rate=TELEPHONY_SAMPLE_RATE,
         audio_out_rate=TELEPHONY_SAMPLE_RATE,
     )
-
-    # uvicorn owns SIGINT, so this runner must not install its own handler.
-    runner = WorkerRunner(handle_sigint=False)
-    await runner.add_workers(worker)
-
-    @transport.event_handler("on_client_disconnected")
-    async def on_client_disconnected(transport, client):
-        await runner.cancel()
-
-    async with limit_call_duration(worker):
-        await runner.run()

@@ -27,6 +27,7 @@ from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
+from pipecat.workers.runner import WorkerRunner
 
 from app.tools import TOOLS
 
@@ -102,7 +103,7 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
 def create_worker(
     transport: BaseTransport, audio_in_rate: int, audio_out_rate: int
 ) -> PipelineWorker:
-    """Build the voice agent's worker for any transport. The caller runs it."""
+    """Build the voice agent's worker for any transport. `run_call` runs it."""
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
     llm = AnthropicLLMService(
         api_key=os.environ["ANTHROPIC_API_KEY"],
@@ -181,3 +182,27 @@ async def limit_call_duration(worker: PipelineWorker):
         yield
     finally:
         timer.cancel()
+
+
+async def run_call(
+    transport: BaseTransport,
+    audio_in_rate: int = 16000,
+    audio_out_rate: int = 24000,
+    handle_sigint: bool = False,
+) -> None:
+    """Run one call on `transport` until it ends.
+
+    Each entrypoint only has to supply the transport. The audio rates default to
+    Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC. Leave `handle_sigint` off
+    when the server (uvicorn, the dev runner) owns SIGINT.
+    """
+    worker = create_worker(transport, audio_in_rate, audio_out_rate)
+    runner = WorkerRunner(handle_sigint=handle_sigint)
+    await runner.add_workers(worker)
+
+    @transport.event_handler("on_client_disconnected")
+    async def on_client_disconnected(transport, client):
+        await runner.cancel()
+
+    async with limit_call_duration(worker):
+        await runner.run()
