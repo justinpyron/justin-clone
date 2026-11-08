@@ -22,8 +22,9 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.anthropic.llm import AnthropicLLMService
-from pipecat.services.cartesia.tts import CartesiaTTSService
+from pipecat.services.cartesia.tts import CartesiaTTSService  # noqa: F401  (kept to switch back)
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
+from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 
@@ -67,8 +68,8 @@ SYSTEM_PROMPT = dedent(
 # The first thing the caller hears, spoken as soon as the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
 LLM_MODEL = "claude-haiku-5-5"
-# Justin's cloned voice on Cartesia.
-TTS_VOICE = "9328871f-9a62-404d-85c5-fdc2c51de112"
+# Deepgram Flux TTS model. Pipecat calls it the "voice"; Deepgram passes it as the model.
+TTS_VOICE_ID = "flux-wade-en"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
@@ -107,9 +108,9 @@ def create_worker(
         api_key=os.environ["ANTHROPIC_API_KEY"],
         settings=AnthropicLLMService.Settings(model=LLM_MODEL, system_instruction=SYSTEM_PROMPT),
     )
-    tts = CartesiaTTSService(
-        api_key=os.environ["CARTESIA_API_KEY"],
-        settings=CartesiaTTSService.Settings(voice=TTS_VOICE),
+    tts = DeepgramFluxTTSService(
+        api_key=os.environ["DEEPGRAM_API_KEY"],
+        settings=DeepgramFluxTTSService.Settings(voice=TTS_VOICE_ID),
     )
 
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
