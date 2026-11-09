@@ -28,9 +28,8 @@ from pipecat.transports.websocket.fastapi import (
     FastAPIWebsocketParams,
     FastAPIWebsocketTransport,
 )
-from pipecat.workers.runner import WorkerRunner
 
-from app.agent import create_worker, limit_call_duration
+from app.agent import run_call
 
 load_dotenv(override=True)
 
@@ -39,11 +38,13 @@ logger.remove()  # drop the default DEBUG sink
 logger.add(sys.stderr, level="INFO")  # stderr, INFO and above
 
 TELEPHONY_SAMPLE_RATE = 8000
+# Braintrust project that production calls are logged to (local.py logs to the dev one).
+BRAINTRUST_PROJECT = "justin-clone-prod"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    braintrust.init_logger(project="pipecat-demo")
+    braintrust.init_logger(project=BRAINTRUST_PROJECT)
     yield
 
 
@@ -77,19 +78,8 @@ async def ws(websocket: WebSocket):
             audio_in_enabled=True, audio_out_enabled=True, serializer=serializer
         ),
     )
-    worker = create_worker(
+    await run_call(
         transport,
         audio_in_rate=TELEPHONY_SAMPLE_RATE,
         audio_out_rate=TELEPHONY_SAMPLE_RATE,
     )
-
-    # uvicorn owns SIGINT, so this runner must not install its own handler.
-    runner = WorkerRunner(handle_sigint=False)
-    await runner.add_workers(worker)
-
-    @transport.event_handler("on_client_disconnected")
-    async def on_client_disconnected(transport, client):
-        await runner.cancel()
-
-    async with limit_call_duration(worker):
-        await runner.run()

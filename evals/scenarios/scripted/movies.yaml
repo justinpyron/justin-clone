@@ -1,0 +1,39 @@
+name: movies
+
+judge: !include ../shared/judge.yaml
+
+scenarios:
+  # Tool use: plain speech becomes the right tool call (genres must match TMDB's exact names,
+  # e.g. "Science Fiction", not "Sci-Fi"), and the reply follows the voice rules.
+  - name: discover_by_genre
+    turns:
+      - expect:
+          - event: response
+      - user: "Know any good sci-fi movies from the nineties, under two hours?"
+        expect:
+          - event: function_call
+            calls:
+              - name: discover_movies
+            eval: >-
+              a search for Science Fiction movies released in the 1990s, with a maximum runtime
+              of 120 minutes
+          - event: response
+            eval: >-
+              the reply names at most three sci-fi movies from the 1990s, and any rating it gives
+              is out of ten
+
+  # Resilience: when TMDB finds nothing, the agent says so and asks for the title again,
+  # instead of inventing details about a movie that doesn't exist.
+  - name: title_not_found
+    turns:
+      - expect:
+          - event: response
+      - user: "Tell me about Zorblatt Quantum Heist from 1987."
+        expect:
+          - event: function_call
+            calls:
+              - name: get_movie_details
+          - event: response
+            eval: >-
+              says it could not find that movie and asks the caller to repeat the title, without
+              making up any details about it

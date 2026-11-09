@@ -1,38 +1,44 @@
-"""Runs the voice agent locally over the Mac's mic and speakers.
+"""Runs the voice agent locally with Pipecat's development runner.
 
 Run (from the repo root):
   uv run python local.py
-"""
 
-import asyncio
-import sys
+Then open http://localhost:7860/client and click Connect to talk to the agent in your browser.
+The same server accepts the eval harness at ws://localhost:7860/ws.
+"""
 
 import braintrust
 from dotenv import load_dotenv
-from loguru import logger
-from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
-from pipecat.workers.runner import WorkerRunner
+from pipecat.evals.transport import EvalTransportParams
+from pipecat.runner.run import main
+from pipecat.runner.types import RunnerArguments
+from pipecat.runner.utils import create_transport
+from pipecat.transports.base_transport import TransportParams
 
-from app.agent import create_worker, limit_call_duration
+from app.agent import run_call
 
 load_dotenv(override=True)
 
-# loguru logs at DEBUG by default, which is very noisy.
-logger.remove()  # drop the default DEBUG sink
-logger.add(sys.stderr, level="INFO")  # stderr, INFO and above
+# Braintrust project that local and eval runs are logged to (app/server.py logs to the prod one).
+BRAINTRUST_PROJECT = "justin-clone-dev"
+
+# create_transport() picks the entry that matches whoever connects: the browser UI
+# (webrtc) or the eval harness (eval).
+transport_params = {
+    "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
+    "eval": lambda: EvalTransportParams(audio_in_enabled=True, audio_out_enabled=True),
+}
 
 
-async def main() -> None:
-    braintrust.init_logger(project="pipecat-demo")
-    transport = LocalAudioTransport(
-        LocalAudioTransportParams(audio_in_enabled=True, audio_out_enabled=True)
-    )
-    worker = create_worker(transport, audio_in_rate=16000, audio_out_rate=24000)
-    runner = WorkerRunner()
-    await runner.add_workers(worker)
-    async with limit_call_duration(worker):
-        await runner.run()
+async def bot(runner_args: RunnerArguments) -> None:
+    """The dev runner calls this once for each connection.
+
+    `runner_args` is made by the runner per connection; it tells `create_transport` what connected.
+    """
+    transport = await create_transport(runner_args, transport_params)
+    await run_call(transport, handle_sigint=runner_args.handle_sigint)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    braintrust.init_logger(project=BRAINTRUST_PROJECT)
+    main()

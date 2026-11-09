@@ -1,0 +1,8 @@
+# The LLM that judges each `eval:` criterion: OpenAI's cheap gpt-6-luna, built by the factory in
+# evals/services.py (which reads OPENAI_API_KEY from .env). Only the yes/no verdict is read, so
+# reasoning is off. Raise `reasoning_effort` (low, medium, ...) if its verdicts turn out unreliable.
+eval:
+  factory: evals.services.judge
+  model: gpt-6-luna
+  extra:
+    reasoning_effort: none

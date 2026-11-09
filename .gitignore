@@ -3,4 +3,5 @@ __pycache__/
 .env
 .ruff_cache/
 .pytest_cache/
+evals/runs/
 *.ipynb
