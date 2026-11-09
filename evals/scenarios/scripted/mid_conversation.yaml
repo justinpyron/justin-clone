@@ -1,0 +1,115 @@
+name: mid_conversation
+
+judge: !include ../shared/judge.yaml
+
+# Single-step evals: `context:` seeds the agent with a conversation that is already under way
+# (tool calls and results included), one user turn follows, and we grade only the agent's next
+# step. Because the seeded tool results are fixed, nothing depends on live TMDB data.
+#
+# Two rules for these scenarios:
+# - No turn 0 that waits for the greeting. The agent's on-connect greeting run starts after the
+#   context is replaced, and the user turn interrupts it. Waiting for it would append a stray
+#   reply to the seeded transcript.
+# - Every `response` expectation carries a content check (`eval:` or `text_contains`). A bare
+#   `event: response` can match the interrupted greeting run's empty reply and pass falsely.
+
+scenarios:
+  # Reply: the answer is already in the conversation, so the agent should use it, not look it up.
+  - name: answer_from_context
+    context: &arrival_conversation
+      - role: user
+        content: "Tell me about Arrival."
+      - role: assistant
+        tool_calls:
+          - id: call_arrival_details
+            type: function
+            function:
+              name: get_movie_details
+              arguments: '{"title": "Arrival"}'
+      - role: tool
+        tool_call_id: call_arrival_details
+        content: |-
+          {"title": "Arrival", "year": 2016, "runtime_minutes": 116, "rating": 7.6,
+           "genres": ["Drama", "Science Fiction"],
+           "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+           "directors": ["Denis Villeneuve"],
+           "cast": [{"name": "Amy Adams", "character": "Louise Banks"},
+                    {"name": "Jeremy Renner", "character": "Ian Donnelly"},
+                    {"name": "Forest Whitaker", "character": "Colonel Weber"},
+                    {"name": "Michael Stuhlbarg", "character": "Agent Halpern"},
+                    {"name": "Tzi Ma", "character": "General Shang"}]}
+      - role: assistant
+        content: >-
+          Arrival is a 2016 sci-fi drama with Amy Adams as a linguist trying to talk to aliens.
+          Denis Villeneuve directed it, and it's rated 7.6 out of ten.
+    turns:
+      - user: "How long is it?"
+        expect:
+          # Checked first, over a short window: a tool call would arrive before the reply.
+          - event: function_call
+            absent: true
+            within_ms: 4000
+          - event: response
+            check_from: turn_start
+            eval: >-
+              gives the runtime as 116 minutes, or just under two hours
+
+  # Tool choice: the director is already in the conversation, so the next step is the filmography.
+  - name: next_tool_choice
+    context: *arrival_conversation
+    turns:
+      - user: "What else has the director made?"
+        expect:
+          - event: function_call
+            calls:
+              - name: get_filmography
+                args: { name: "Denis Villeneuve" }
+
+  # Tool arguments: when the caller accepts an offer of more, the agent repeats the same search
+  # with the same filters, on the next page. (The seed uses up all five results first, since with
+  # some unused the agent rightly offers those instead. The caller says yes outright, since asked
+  # a vague "anything else?" the agent checks first instead of searching.)
+  - name: carry_arguments
+    context:
+      - role: user
+        content: "Know any good sci-fi movies from the nineties, under two hours?"
+      - role: assistant
+        tool_calls:
+          - id: call_scifi_search
+            type: function
+            function:
+              name: discover_movies
+              arguments: >-
+                {"genres": ["Science Fiction"], "min_year": 1990, "max_year": 1999,
+                "max_runtime_minutes": 120, "page": 1}
+      - role: tool
+        tool_call_id: call_scifi_search
+        content: |-
+          {"movies": [
+            {"title": "Gattaca", "year": 1997, "rating": 7.5, "overview": "In a future where genetic engineering decides a person's place in society, a man with imperfect genes assumes another identity to chase his dream of space travel."},
+            {"title": "Dark City", "year": 1998, "rating": 7.4, "overview": "A man wakes with amnesia in a city where it is always night and learns the strangers who run it are rewriting its people's memories."},
+            {"title": "Back to the Future Part III", "year": 1990, "rating": 7.4, "overview": "Marty McFly travels to 1885 to rescue Doc Brown from a gunfight, then has to find a way home."},
+            {"title": "Galaxy Quest", "year": 1999, "rating": 7.2, "overview": "The washed-up cast of a sci-fi TV show is mistaken for real space heroes by aliens who need their help."},
+            {"title": "Total Recall", "year": 1990, "rating": 7.2, "overview": "A construction worker uncovers a conspiracy on Mars after a memory implant goes wrong."}]}
+      - role: assistant
+        content: >-
+          Gattaca from 1997 is a smart one, rated 7.5 out of ten. Dark City from 1998 is a moody
+          pick at 7.4, and Back to the Future Part III is a fun one at 7.4.
+      - role: user
+        content: "Got any more?"
+      - role: assistant
+        content: >-
+          Galaxy Quest from 1999 is a lighter one at 7.2 out of ten, and Total Recall from 1990
+          is another at 7.2. That's all five from my search. Want me to pull up more?
+    turns:
+      - user: "Yes, please."
+        expect:
+          - event: function_call
+            calls:
+              - name: discover_movies
+                args:
+                  genres: ["Science Fiction"]
+                  min_year: 1990
+                  max_year: 1999
+                  max_runtime_minutes: 120
+                  page: 2
