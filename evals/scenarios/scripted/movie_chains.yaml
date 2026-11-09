@@ -1,0 +1,61 @@
+name: movie_chains
+
+judge: !include ../shared/judge.yaml
+
+# Questions only answerable with two tool calls. Separate `function_call` expectations are
+# matched in order; calls listed together under one `calls:` match in any order.
+
+scenarios:
+  # A value from the first tool's result (the director) becomes the second tool's argument.
+  - name: director_filmography
+    turns:
+      - expect:
+          - event: response
+      - user: "What else did the director of Interstellar direct?"
+        expect:
+          - event: function_call
+            calls:
+              - name: get_movie_details
+                args: { title: "Interstellar" }
+          - event: function_call
+            calls:
+              - name: get_filmography
+                args: { name: "Christopher Nolan" }
+          - event: response
+            eval: >-
+              names one to three movies directed by Christopher Nolan, other than Interstellar
+
+  # Same chain, but the agent must pick the lead from the cast list.
+  - name: lead_actor_filmography
+    turns:
+      - expect:
+          - event: response
+      - user: "What else has the lead actor in Inception been in?"
+        expect:
+          - event: function_call
+            calls:
+              - name: get_movie_details
+                args: { title: "Inception" }
+          - event: function_call
+            calls:
+              - name: get_filmography
+                args: { name: "Leonardo DiCaprio" }
+          - event: response
+            eval: >-
+              names one to three movies Leonardo DiCaprio has been in, other than Inception
+
+  # Two independent lookups, made in either order or in parallel, then compared.
+  - name: compare_runtimes
+    turns:
+      - expect:
+          - event: response
+      - user: "Which is longer, Oppenheimer or Barbie?"
+        expect:
+          - event: function_call
+            calls:
+              - name: get_movie_details
+                args: { title: "Oppenheimer" }
+              - name: get_movie_details
+                args: { title: "Barbie" }
+          - event: response
+            eval: "says that Oppenheimer is longer than Barbie"
