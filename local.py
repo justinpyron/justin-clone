@@ -31,7 +31,10 @@ transport_params = {
 
 
 async def bot(runner_args: RunnerArguments) -> None:
-    """The dev runner calls this once for each connection."""
+    """The dev runner calls this once for each connection.
+
+    `runner_args` is made by the runner per connection; it tells `create_transport` what connected.
+    """
     transport = await create_transport(runner_args, transport_params)
     await run_call(transport, handle_sigint=runner_args.handle_sigint)
 
