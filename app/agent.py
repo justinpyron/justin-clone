@@ -71,7 +71,7 @@ SYSTEM_PROMPT = dedent(
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
 LLM_MODEL = "claude-haiku-5-5"
 # Deepgram Flux TTS model. Pipecat calls it the "voice"; Deepgram passes it as the model.
-TTS_VOICE_ID = "flux-wade-en"
+TTS_VOICE_ID = "flux-cole-en"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
