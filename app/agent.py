@@ -11,6 +11,7 @@ from pipecat.frames.frames import (
     EndFrame,
     FunctionCallInProgressFrame,
     FunctionCallResultFrame,
+    LLMRunFrame,
     TTSSpeakFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
@@ -66,7 +67,7 @@ SYSTEM_PROMPT = dedent(
     it isn't working right now.
     """
 ).strip()
-# The first thing the caller hears, spoken as soon as the call connects.
+# The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
 LLM_MODEL = "claude-haiku-5-5"
 # Deepgram Flux TTS model. Pipecat calls it the "voice"; Deepgram passes it as the model.
@@ -117,8 +118,9 @@ def create_worker(
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
     # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
     # adds latency, and Flux then overrides it, so the model is never used.
+    context = LLMContext(tools=TOOLS)
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
-        LLMContext(tools=TOOLS),
+        context,
         user_params=LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies()),
     )
 
@@ -147,11 +149,17 @@ def create_worker(
     )
 
     # ===== Event handlers =====
-    @worker.event_handler("on_pipeline_started")
-    async def on_pipeline_started(worker, frame):
-        await worker.queue_frames([TTSSpeakFrame(GREETING)])
-        # The greeting skips the LLM, so Braintrust logs it as a tts_response span rather than
-        # an LLM span. It is also added to the LLMContext, so later LLM spans include it.
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(transport, client):
+        # The LLM speaks the greeting instead of TTS directly, so it takes the same path as every
+        # other turn: evals see it as an LLM response, and it is already in the LLMContext.
+        context.add_message(
+            {
+                "role": "developer",
+                "content": f'Open the call by saying exactly this, and nothing more: "{GREETING}"',
+            }
+        )
+        await worker.queue_frames([LLMRunFrame()])
 
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):

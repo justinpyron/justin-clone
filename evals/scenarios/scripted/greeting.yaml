@@ -1,0 +1,15 @@
+name: greeting
+
+judge: !include ../shared/judge.yaml
+
+scenarios:
+  - name: greeting
+    turns:
+      # The agent speaks first, so turn 0 has no `user:`: the harness waits for the greeting.
+      - expect:
+          - event: response
+            text_contains: "AI clone"
+      - user: "Hi there!"
+        expect:
+          - event: response
+            eval: "the reply is a friendly, casual greeting back to the caller"
