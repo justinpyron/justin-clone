@@ -68,7 +68,7 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
 def create_worker(
     transport: BaseTransport, deps: Deps, audio_in_rate: int, audio_out_rate: int
 ) -> PipelineWorker:
-    """Build the voice agent's worker for any transport. `run_call` runs it."""
+    """Build the voice agent's worker for any transport. `run_agent` runs it."""
     config = build_agent_config(deps.mode)
 
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
@@ -162,16 +162,16 @@ async def limit_call_duration(worker: PipelineWorker):
         timer.cancel()
 
 
-async def run_call(
+async def run_agent(
     transport: BaseTransport,
     deps: Deps,
     audio_in_rate: int = 16000,
     audio_out_rate: int = 24000,
     handle_sigint: bool = False,
 ) -> None:
-    """Run one call on `transport` until it ends.
+    """Run the agent for one session on `transport` until it ends.
 
-    Each entrypoint supplies the transport and the session's Deps. The audio rates default to
+    `bot()` supplies the transport and the session's Deps. The audio rates default to
     Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC. Leave `handle_sigint` off
     when the server (uvicorn, the dev runner) owns SIGINT.
     """

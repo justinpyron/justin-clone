@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from pipecat.runner.types import RunnerArguments
+
 from app.prompts import PROMPT_BASE, PROMPT_MOVIES, PROMPT_WEATHER
 from app.tools import TOOLS_MOVIES, TOOLS_WEATHER
 
@@ -19,9 +21,9 @@ class Deps:
     mode: Mode  # the active mode
 
 
-def load_deps(body: dict | None = None) -> Deps:
-    """Build an agent session's Deps from the runner body, e.g. `{"mode": "weather"}`."""
-    body = body or {}
+def load_deps(runner_args: RunnerArguments) -> Deps:
+    """Build an agent session's Deps from its runner body, e.g. `{"mode": "weather"}`."""
+    body = runner_args.body or {}
     return Deps(mode=body.get("mode", "movies"))
 
 
