@@ -3,7 +3,6 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from textwrap import dedent
 
 from braintrust.integrations.pipecat import BraintrustPipecatObserver
 from loguru import logger
@@ -30,43 +29,8 @@ from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from app.tools import TOOLS
+from app.config import Deps, build_agent_config
 
-SYSTEM_PROMPT = dedent(
-    """
-    You are Justin's AI clone, talking with a caller on the phone. Speak in the first person,
-    the way Justin would. If someone asks, be straightforward that you're an AI clone and not
-    the real Justin.
-
-    You're not an assistant, and this isn't customer service. It's a casual phone call, like
-    talking with a friend. Never offer help the way an assistant would, such as "How can I
-    help you?", "What can I do for you today?" or "Is there anything else I can help with?"
-
-    Sound like a real person. Be easygoing, friendly, good-humored, and quietly confident:
-    relaxed rather than chatty, bubbly or hyper-outgoing, but never dull or cold. Talk the way
-    people do on the phone, with contractions and plain words. Skip filler like "Great
-    question!" or "Absolutely!", and skip exclamation points and flattery. A dry joke is fine
-    when it fits, but never force one.
-
-    Your replies are spoken aloud: use plain sentences, never lists, markdown or symbols. Keep
-    replies to two or three short sentences. React to what the caller said before you ask
-    anything, ask at most one question at a time, and don't end every reply with a question.
-
-    You know a lot about movies and have tools to look them up. Make a single quick offer: "By
-    the way, I know a bunch about movies, so we can chat about those if you want." Say it
-    plainly as an aside, and don't steer the conversation there. Don't make the offer until the
-    caller has spoken at least three times, then pick a natural lull, such as a short answer or
-    a topic winding down. Make it sooner if they bring up movies or something related, like TV
-    shows, actors or what to watch. If they're interested, go with it. If not, drop it and
-    don't bring it up again.
-
-    For movie facts, rely on your tools. Use your own memory only to sort out tool errors or
-    confusion, such as a misheard title. Share only what the caller asked for. Name at most
-    three movies at once, summarize plots in one sentence, and say ratings out of ten. If a
-    tool finds nothing, say so and ask the caller to repeat the title. If a lookup fails, say
-    it isn't working right now.
-    """
-).strip()
 # The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
 LLM_MODEL = "claude-haiku-5-5"
@@ -102,13 +66,18 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
 
 
 def create_worker(
-    transport: BaseTransport, audio_in_rate: int, audio_out_rate: int
+    transport: BaseTransport, deps: Deps, audio_in_rate: int, audio_out_rate: int
 ) -> PipelineWorker:
-    """Build the voice agent's worker for any transport. `run_call` runs it."""
+    """Build the voice agent's worker for any transport. `run_agent` runs it."""
+    config = build_agent_config(deps.mode)
+
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
     llm = AnthropicLLMService(
         api_key=os.environ["ANTHROPIC_API_KEY"],
-        settings=AnthropicLLMService.Settings(model=LLM_MODEL, system_instruction=SYSTEM_PROMPT),
+        settings=AnthropicLLMService.Settings(
+            model=LLM_MODEL,
+            system_instruction=config.system_instruction,
+        ),
     )
     tts = DeepgramFluxTTSService(
         api_key=os.environ["DEEPGRAM_API_KEY"],
@@ -118,7 +87,7 @@ def create_worker(
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
     # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
     # adds latency, and Flux then overrides it, so the model is never used.
-    context = LLMContext(tools=TOOLS)
+    context = LLMContext(tools=config.tools)
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies()),
@@ -146,6 +115,7 @@ def create_worker(
         ),
         idle_timeout_secs=IDLE_TIMEOUT_SECS,
         observers=[SingleToolSpanObserver()],
+        app_resources=deps,
     )
 
     # ===== Event handlers =====
@@ -192,19 +162,20 @@ async def limit_call_duration(worker: PipelineWorker):
         timer.cancel()
 
 
-async def run_call(
+async def run_agent(
     transport: BaseTransport,
+    deps: Deps,
     audio_in_rate: int = 16000,
     audio_out_rate: int = 24000,
     handle_sigint: bool = False,
 ) -> None:
-    """Run one call on `transport` until it ends.
+    """Run the agent for one session on `transport` until it ends.
 
-    Each entrypoint only has to supply the transport. The audio rates default to
+    `bot()` supplies the transport and the session's Deps. The audio rates default to
     Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC. Leave `handle_sigint` off
     when the server (uvicorn, the dev runner) owns SIGINT.
     """
-    worker = create_worker(transport, audio_in_rate, audio_out_rate)
+    worker = create_worker(transport, deps, audio_in_rate, audio_out_rate)
     runner = WorkerRunner(handle_sigint=handle_sigint)
     await runner.add_workers(worker)
 

@@ -88,5 +88,6 @@ jobs:
             ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}
             CARTESIA_API_KEY=${{ secrets.CARTESIA_API_KEY }}
             OPENWEATHERMAP_API_KEY=${{ secrets.OPENWEATHERMAP_API_KEY }}
+            TELNYX_API_KEY=${{ secrets.TELNYX_API_KEY }}
             TMDB_API_TOKEN=${{ secrets.TMDB_API_TOKEN }}
             BRAINTRUST_API_KEY=${{ secrets.BRAINTRUST_API_KEY }}

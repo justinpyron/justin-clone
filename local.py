@@ -5,38 +5,21 @@ Run (from the repo root):
 
 Then open http://localhost:7860/client and click Connect to talk to the agent in your browser.
 The same server accepts the eval harness at ws://localhost:7860/ws.
+
+The runner calls `bot()` once for each connection. To start sessions in weather mode, pass
+`--runner-body` a file holding `mode: weather`.
 """
 
 import braintrust
 from dotenv import load_dotenv
-from pipecat.evals.transport import EvalTransportParams
 from pipecat.runner.run import main
-from pipecat.runner.types import RunnerArguments
-from pipecat.runner.utils import create_transport
-from pipecat.transports.base_transport import TransportParams
 
-from app.agent import run_call
+from app.bot import bot  # noqa: F401  (the Pipecat dev runner finds and calls `bot` in this module)
 
 load_dotenv(override=True)
 
 # Braintrust project that local and eval runs are logged to (app/server.py logs to the prod one).
 BRAINTRUST_PROJECT = "justin-clone-dev"
-
-# create_transport() picks the entry that matches whoever connects: the browser UI
-# (webrtc) or the eval harness (eval).
-transport_params = {
-    "webrtc": lambda: TransportParams(audio_in_enabled=True, audio_out_enabled=True),
-    "eval": lambda: EvalTransportParams(audio_in_enabled=True, audio_out_enabled=True),
-}
-
-
-async def bot(runner_args: RunnerArguments) -> None:
-    """The dev runner calls this once for each connection.
-
-    `runner_args` is made by the runner per connection; it tells `create_transport` what connected.
-    """
-    transport = await create_transport(runner_args, transport_params)
-    await run_call(transport, handle_sigint=runner_args.handle_sigint)
 
 
 if __name__ == "__main__":
