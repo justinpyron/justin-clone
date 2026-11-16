@@ -29,7 +29,7 @@ from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from app.config import build_agent_config
+from app.config import Deps, build_agent_config
 
 # The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
@@ -66,11 +66,10 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
 
 
 def create_worker(
-    transport: BaseTransport, audio_in_rate: int, audio_out_rate: int
+    transport: BaseTransport, deps: Deps, audio_in_rate: int, audio_out_rate: int
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. `run_call` runs it."""
-    config = build_agent_config("movies")
-    # TODO: in later commits, derive from some input (don't hardcode)
+    config = build_agent_config(deps.mode)
 
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
     llm = AnthropicLLMService(
@@ -116,6 +115,7 @@ def create_worker(
         ),
         idle_timeout_secs=IDLE_TIMEOUT_SECS,
         observers=[SingleToolSpanObserver()],
+        app_resources=deps,
     )
 
     # ===== Event handlers =====
@@ -164,17 +164,18 @@ async def limit_call_duration(worker: PipelineWorker):
 
 async def run_call(
     transport: BaseTransport,
+    deps: Deps,
     audio_in_rate: int = 16000,
     audio_out_rate: int = 24000,
     handle_sigint: bool = False,
 ) -> None:
     """Run one call on `transport` until it ends.
 
-    Each entrypoint only has to supply the transport. The audio rates default to
+    Each entrypoint supplies the transport and the session's Deps. The audio rates default to
     Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC. Leave `handle_sigint` off
     when the server (uvicorn, the dev runner) owns SIGINT.
     """
-    worker = create_worker(transport, audio_in_rate, audio_out_rate)
+    worker = create_worker(transport, deps, audio_in_rate, audio_out_rate)
     runner = WorkerRunner(handle_sigint=handle_sigint)
     await runner.add_workers(worker)
 

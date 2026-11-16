@@ -30,6 +30,7 @@ from pipecat.transports.websocket.fastapi import (
 )
 
 from app.agent import run_call
+from app.config import load_deps
 
 load_dotenv(override=True)
 
@@ -80,6 +81,7 @@ async def ws(websocket: WebSocket):
     )
     await run_call(
         transport,
+        load_deps(),
         audio_in_rate=TELEPHONY_SAMPLE_RATE,
         audio_out_rate=TELEPHONY_SAMPLE_RATE,
     )

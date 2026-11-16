@@ -16,6 +16,7 @@ from pipecat.runner.utils import create_transport
 from pipecat.transports.base_transport import TransportParams
 
 from app.agent import run_call
+from app.config import load_deps
 
 load_dotenv(override=True)
 
@@ -34,9 +35,12 @@ async def bot(runner_args: RunnerArguments) -> None:
     """The dev runner calls this once for each connection.
 
     `runner_args` is made by the runner per connection; it tells `create_transport` what connected.
+    Its body sets the starting mode: run with `--runner-body` pointing at a file holding
+    `mode: weather` to start in weather mode.
     """
     transport = await create_transport(runner_args, transport_params)
-    await run_call(transport, handle_sigint=runner_args.handle_sigint)
+    deps = load_deps(runner_args.body)
+    await run_call(transport, deps, handle_sigint=runner_args.handle_sigint)
 
 
 if __name__ == "__main__":

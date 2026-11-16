@@ -12,6 +12,19 @@ MODE_PROMPTS: dict[Mode, str] = {"movies": PROMPT_MOVIES, "weather": PROMPT_WEAT
 MODE_TOOLS: dict[Mode, list] = {"movies": TOOLS_MOVIES, "weather": TOOLS_WEATHER}
 
 
+@dataclass
+class Deps:
+    """What every tool receives, as `params.app_resources`. One per agent session."""
+
+    mode: Mode  # the active mode
+
+
+def load_deps(body: dict | None = None) -> Deps:
+    """Build an agent session's Deps from the runner body, e.g. `{"mode": "weather"}`."""
+    body = body or {}
+    return Deps(mode=body.get("mode", "movies"))
+
+
 @dataclass(frozen=True)
 class AgentConfig:
     system_instruction: str
