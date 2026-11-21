@@ -70,6 +70,7 @@ def create_worker(
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. `run_agent` runs it."""
     config = build_agent_config(deps.mode)
+    # TODO: Rename config to agent_config
 
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
     llm = AnthropicLLMService(

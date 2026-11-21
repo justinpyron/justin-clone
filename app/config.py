@@ -29,32 +29,47 @@ class Deps:
     mode: Mode  # the active mode; only switch_mode changes it
 
 
+# TODO: rename to build_agent_deps to be parallel with build_agent_config
 def load_deps(runner_args: RunnerArguments) -> Deps:
     """Build an agent session's Deps from its runner body, e.g. `{"mode": "weather"}`."""
     body = runner_args.body or {}
     return Deps(mode=body.get("mode", "movies"))
+    # TODO: Use actual logic to map runner_args to Deps
+    # For example: even phone numbers to Movie; odd to Weather
+
+    # TODO: Clearly articulate the distinction and distinct roles played by Deps and the
+    # args passed to create_worker in agent.py. Right now, these concepts seem to overlap
+    # and seem fuzzy to me, so make it more clear what the responsibilities and boundaries are
+    # Perhaps this?:
+    # Deps = collection of resources needed by the agent during a run
+    # create_worker args = (1) contains Deps, (2) is envelope within which the agent
+    # runs, e.g. sample rates
+    # TODO: Maybe run_agent should just accept two args: transport and runner_args? And
+    # the logic currently in bot() should instead live in run_agent?
 
 
+# TODO: Move all dataclasses to the top of the file
 @dataclass(frozen=True)
 class AgentConfig:
     system_instruction: str
     tools: list
 
 
+# Rename to build_system_prompt
 def build_system_instruction(mode: Mode) -> str:
     """The shared base prompt, then the mode's own instructions, each under a heading."""
     # Dedent the template before filling it in: the prompts are already dedented.
     template = dedent(
         """
-        # GENERAL
-        {base}
+        ## GENERAL INSTRUCTIONS
+        {base_prompt}
 
-        # CURRENT MODE
+        ## CURRENT MODE
         {mode_prompt}
         """
     ).strip()
     return template.format(
-        base=PROMPT_BASE,
+        base_prompt=PROMPT_BASE,
         mode_prompt=MODE_PROMPTS[mode],
     )
 
