@@ -29,7 +29,12 @@ class Deps:
     mode: Mode  # the active mode; only switch_mode changes it
 
 
-# TODO: rename to build_agent_deps to be parallel with build_agent_config
+@dataclass(frozen=True)
+class AgentConfig:
+    system_instruction: str
+    tools: list
+
+
 def load_deps(runner_args: RunnerArguments) -> Deps:
     """Build an agent session's Deps from its runner body, e.g. `{"mode": "weather"}`."""
     body = runner_args.body or {}
@@ -48,14 +53,6 @@ def load_deps(runner_args: RunnerArguments) -> Deps:
     # the logic currently in bot() should instead live in run_agent?
 
 
-# TODO: Move all dataclasses to the top of the file
-@dataclass(frozen=True)
-class AgentConfig:
-    system_instruction: str
-    tools: list
-
-
-# Rename to build_system_prompt
 def build_system_instruction(mode: Mode) -> str:
     """The shared base prompt, then the mode's own instructions, each under a heading."""
     # Dedent the template before filling it in: the prompts are already dedented.

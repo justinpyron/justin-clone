@@ -69,15 +69,14 @@ def create_worker(
     transport: BaseTransport, deps: Deps, audio_in_rate: int, audio_out_rate: int
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. `run_agent` runs it."""
-    config = build_agent_config(deps.mode)
-    # TODO: Rename config to agent_config
+    agent_config = build_agent_config(deps.mode)
 
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
     llm = AnthropicLLMService(
         api_key=os.environ["ANTHROPIC_API_KEY"],
         settings=AnthropicLLMService.Settings(
             model=LLM_MODEL,
-            system_instruction=config.system_instruction,
+            system_instruction=agent_config.system_instruction,
         ),
     )
     tts = DeepgramFluxTTSService(
@@ -88,7 +87,7 @@ def create_worker(
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
     # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
     # adds latency, and Flux then overrides it, so the model is never used.
-    context = LLMContext(tools=config.tools)
+    context = LLMContext(tools=agent_config.tools)
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies()),
