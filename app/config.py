@@ -24,9 +24,13 @@ MODE_TOOLS: dict[Mode, list] = {"movies": TOOLS_MOVIES, "weather": TOOLS_WEATHER
 
 @dataclass
 class Deps:
-    """What every tool receives, as `params.app_resources`. One per agent session."""
+    """Per-session state for the tools, which receive it as `params.app_resources`.
 
-    mode: Mode  # the active mode; only switch_mode changes it
+    If a tool needs it, it goes here. If the pipeline needs it, like the audio sample rates,
+    it's an argument to `create_worker` instead.
+    """
+
+    mode: Mode  # the active mode: the session starts in it, and only switch_mode changes it
 
 
 @dataclass(frozen=True)
@@ -41,16 +45,6 @@ def load_deps(runner_args: RunnerArguments) -> Deps:
     return Deps(mode=body.get("mode", "movies"))
     # TODO: Use actual logic to map runner_args to Deps
     # For example: even phone numbers to Movie; odd to Weather
-
-    # TODO: Clearly articulate the distinction and distinct roles played by Deps and the
-    # args passed to create_worker in agent.py. Right now, these concepts seem to overlap
-    # and seem fuzzy to me, so make it more clear what the responsibilities and boundaries are
-    # Perhaps this?:
-    # Deps = collection of resources needed by the agent during a run
-    # create_worker args = (1) contains Deps, (2) is envelope within which the agent
-    # runs, e.g. sample rates
-    # TODO: Maybe run_agent should just accept two args: transport and runner_args? And
-    # the logic currently in bot() should instead live in run_agent?
 
 
 def build_system_instruction(mode: Mode) -> str:

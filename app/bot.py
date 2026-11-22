@@ -25,17 +25,18 @@ TRANSPORT_PARAMS = {
 
 
 async def bot(runner_args: RunnerArguments) -> None:
-    """Run one agent session. Called once for each connection."""
+    """Run one agent session. Called once for each connection.
+
+    This is the only code that reads `runner_args`. It turns them into what `run_agent`
+    takes: the transport, the session's Deps, and the audio rates.
+    """
     transport = await create_transport(runner_args, TRANSPORT_PARAMS)
-    # TODO: Add comment about how load_deps must be called after create_transport
-    # in order to populate runner_args with certain data from the telephony handshake
+    # For phone calls, create_transport fills in runner_args.call_data from the call's
+    # handshake, so read runner_args only after it.
     deps = load_deps(runner_args)
 
     rates = {}
     if isinstance(runner_args.call_data, TelnyxCallData):
-        # TODO: Is there a more direct way to ascertain that a call is on Telnyx than
-        # looking at call_data? How does create_transport do it? I would expect for
-        # there to be some function like get_transport_type(runner_args)
         call = runner_args.call_data
         logger.info(f"Call from {call.from_number} to {call.to_number}")
         rates = {
