@@ -22,9 +22,9 @@ class LLMConfig:
 
 @dataclass(frozen=True)
 class TTSConfig:
-    provider: Literal["deepgram_flux"]
+    provider: Literal["deepgram_flux", "cartesia"]
     voice: str
-    model: str | None = None  # None for providers that take only a voice, like Deepgram Flux
+    model: str | None = None  # Cartesia needs one; leave it None for Deepgram Flux
 
 
 @dataclass(frozen=True)

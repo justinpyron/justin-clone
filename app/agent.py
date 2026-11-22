@@ -22,7 +22,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.anthropic.llm import AnthropicLLMService
-from pipecat.services.cartesia.tts import CartesiaTTSService  # noqa: F401  (kept to switch back)
+from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.services.llm_service import LLMService
@@ -109,6 +109,11 @@ def create_tts(config: TTSConfig) -> TTSService:
             return DeepgramFluxTTSService(
                 api_key=os.environ["DEEPGRAM_API_KEY"],
                 settings=DeepgramFluxTTSService.Settings(voice=config.voice),
+            )
+        case "cartesia":
+            return CartesiaTTSService(
+                api_key=os.environ["CARTESIA_API_KEY"],
+                settings=CartesiaTTSService.Settings(model=config.model, voice=config.voice),
             )
     raise ValueError(f"Unknown TTS provider: {config.provider}")
 
