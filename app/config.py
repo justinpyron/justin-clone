@@ -31,6 +31,8 @@ class Deps:
     """
 
     mode: Mode  # the active mode: the session starts in it, and only switch_mode changes it
+    to_number: str | None  # the number the caller dialed; None outside phone calls
+    from_number: str | None  # the caller's number; None outside phone calls
 
 
 @dataclass(frozen=True)
@@ -40,11 +42,30 @@ class AgentConfig:
 
 
 def load_deps(runner_args: RunnerArguments) -> Deps:
-    """Build an agent session's Deps from its runner body, e.g. `{"mode": "weather"}`."""
-    body = runner_args.body or {}
-    return Deps(mode=body.get("mode", "movies"))
-    # TODO: Use actual logic to map runner_args to Deps
-    # For example: even phone numbers to Movie; odd to Weather
+    """Build an agent session's Deps from its runner args."""
+    call = runner_args.call_data
+    to_number = call.to_number if call else None
+    from_number = call.from_number if call else None
+    return Deps(
+        mode=pick_mode(to_number, runner_args.body),
+        to_number=to_number,
+        from_number=from_number,
+    )
+
+
+def pick_mode(to_number: str | None, runner_args_body: dict | None) -> Mode:
+    """The starting mode: from the dialed number if there is one, else from the runner body.
+
+    The runner body sets it as e.g. `{"mode": "weather"}`.
+    """
+    if to_number:
+        # Placeholder rule: numbers ending in an even digit get movies, odd ones weather.
+        return "movies" if int(to_number[-1]) % 2 == 0 else "weather"
+    mode = (runner_args_body or {}).get("mode", "movies")
+    if mode not in get_args(Mode):
+        valid = ", ".join(get_args(Mode))
+        raise ValueError(f'"{mode}" is not a valid mode. Valid modes: {valid}.')
+    return mode
 
 
 def build_system_instruction(mode: Mode) -> str:

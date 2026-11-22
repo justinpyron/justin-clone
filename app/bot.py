@@ -34,6 +34,7 @@ async def bot(runner_args: RunnerArguments) -> None:
     # For phone calls, create_transport fills in runner_args.call_data from the call's
     # handshake, so read runner_args only after it.
     deps = load_deps(runner_args)
+    logger.info(f"Starting bot in mode: {deps.mode}")
 
     rates = {}
     if isinstance(runner_args.call_data, TelnyxCallData):
