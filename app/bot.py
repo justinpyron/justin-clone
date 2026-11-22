@@ -44,9 +44,12 @@ async def bot(runner_args: RunnerArguments) -> None:
     if deps.from_number:
         logger.info(f"Call from {deps.from_number} to {deps.to_number}")
 
-    await run_agent(
-        transport=transport,
-        deps=deps,
-        pipeline_config=pipeline_config,
-        handle_sigint=runner_args.handle_sigint,
-    )
+    try:
+        await run_agent(
+            transport=transport,
+            deps=deps,
+            pipeline_config=pipeline_config,
+            handle_sigint=runner_args.handle_sigint,
+        )
+    finally:
+        await deps.aclose()
