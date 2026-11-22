@@ -22,10 +22,14 @@ class ToolDeps:
     If the pipeline needs it, like the audio sample rates, it goes in PipelineConfig instead.
     """
 
-    # TODO: Separate into the 3 kinds of things with comments
+    # === State ===
     mode: Mode  # the active mode: the session starts in it, and only switch_mode changes it
+
+    # === Facts ===
     to_number: str | None
     from_number: str | None
+
+    # === Clients (none yet) ===
 
 
 def build_tool_deps(runner_args: RunnerArguments) -> ToolDeps:
