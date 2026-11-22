@@ -1,6 +1,14 @@
-"""Starts one agent session for any connection: a browser, the eval harness or a phone call.
+"""The single entry point for every connection: a phone call, a local call, or the eval harness.
 
-Both hosts call `bot()`: the dev runner (local.py) and the production server (app/server.py).
+Both hosts call `bot()` once per connection:
+- Production server (app/server.py)
+- Dev runner (local.py)
+
+This file and app/agent.py exist to split two different pieces of logic: connection details
+with clients live here, and conversation logic lives in app/agent.py. `bot()` is the only code
+that reads `runner_args`. It turns the details in them, like the kind of connection and the
+call's phone numbers, into a transport, the session's Deps, and the audio rates. Then it calls
+`run_agent`, which builds the agent from them and runs it until the session ends.
 """
 
 from loguru import logger
@@ -25,11 +33,7 @@ TRANSPORT_PARAMS = {
 
 
 async def bot(runner_args: RunnerArguments) -> None:
-    """Run one agent session. Called once for each connection.
-
-    This is the only code that reads `runner_args`. It turns them into what `run_agent`
-    takes: the transport, the session's Deps, and the audio rates.
-    """
+    """Run one agent session. Called once for each connection."""
     transport = await create_transport(runner_args, TRANSPORT_PARAMS)
     # For phone calls, create_transport fills in runner_args.call_data from the call's
     # handshake, so read runner_args only after it.
