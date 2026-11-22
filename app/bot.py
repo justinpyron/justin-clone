@@ -11,7 +11,7 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from app.agent import run_agent
-from app.config import load_deps
+from app.deps import load_deps
 
 TELEPHONY_SAMPLE_RATE = 8000
 

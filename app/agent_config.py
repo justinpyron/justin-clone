@@ -2,70 +2,28 @@
 
 from dataclasses import dataclass
 from textwrap import dedent
-from typing import Literal, get_args
+from typing import get_args
 
 from pipecat.frames.frames import (
     FunctionCallResultProperties,
     LLMRunFrame,
     LLMUpdateSettingsFrame,
 )
-from pipecat.runner.types import RunnerArguments
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.services.settings import LLMSettings
 
+from app.deps import Deps, Mode
 from app.prompts import PROMPT_BASE, PROMPT_MOVIES, PROMPT_WEATHER
 from app.tools import TOOLS_MOVIES, TOOLS_WEATHER
 
-Mode = Literal["movies", "weather"]
-
 MODE_PROMPTS: dict[Mode, str] = {"movies": PROMPT_MOVIES, "weather": PROMPT_WEATHER}
 MODE_TOOLS: dict[Mode, list] = {"movies": TOOLS_MOVIES, "weather": TOOLS_WEATHER}
-
-
-@dataclass
-class Deps:
-    """Per-session state for the tools, which receive it as `params.app_resources`.
-
-    If a tool needs it, it goes here. If the pipeline needs it, like the audio sample rates,
-    it's an argument to `create_worker` instead.
-    """
-
-    mode: Mode  # the active mode: the session starts in it, and only switch_mode changes it
-    to_number: str | None  # the number the caller dialed; None outside phone calls
-    from_number: str | None  # the caller's number; None outside phone calls
 
 
 @dataclass(frozen=True)
 class AgentConfig:
     system_instruction: str
     tools: list
-
-
-def load_deps(runner_args: RunnerArguments) -> Deps:
-    """Build an agent session's Deps from its runner args."""
-    call = runner_args.call_data
-    to_number = call.to_number if call else None
-    from_number = call.from_number if call else None
-    return Deps(
-        mode=pick_mode(to_number, runner_args.body),
-        to_number=to_number,
-        from_number=from_number,
-    )
-
-
-def pick_mode(to_number: str | None, runner_args_body: dict | None) -> Mode:
-    """The starting mode: from the dialed number if there is one, else from the runner body.
-
-    The runner body sets it as e.g. `{"mode": "weather"}`.
-    """
-    if to_number:
-        # Placeholder rule: numbers ending in an even digit get movies, odd ones weather.
-        return "movies" if int(to_number[-1]) % 2 == 0 else "weather"
-    mode = (runner_args_body or {}).get("mode", "movies")
-    if mode not in get_args(Mode):
-        valid = ", ".join(get_args(Mode))
-        raise ValueError(f'"{mode}" is not a valid mode. Valid modes: {valid}.')
-    return mode
 
 
 def build_system_instruction(mode: Mode) -> str:
