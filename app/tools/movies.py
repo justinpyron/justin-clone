@@ -7,8 +7,6 @@ from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel, ValidationError
 
-from app.session.tool_deps import ToolDeps
-
 # The most movies a tool lists at once. Short lists are easier to say aloud.
 MAX_MOVIES = 5
 # A filmography gets a longer list, since callers ask "what else has she been in?".
@@ -262,8 +260,7 @@ async def get_movie_details(
         title: The movie title, e.g. "Dune: Part Two".
         year: The release year, to tell apart movies with the same title. Optional.
     """
-    deps: ToolDeps = params.app_resources
-    tmdb = deps.client_tmdb
+    tmdb = params.app_resources.client_tmdb
 
     movie = await resolve_movie(tmdb, title, year)
     if movie is None:
@@ -282,8 +279,7 @@ async def get_recommendations(
         title: The movie the caller likes, e.g. "Good Will Hunting".
         year: The release year, to tell apart movies with the same title. Optional.
     """
-    deps: ToolDeps = params.app_resources
-    tmdb = deps.client_tmdb
+    tmdb = params.app_resources.client_tmdb
 
     movie = await resolve_movie(tmdb, title, year)
     if movie is None:
@@ -307,8 +303,7 @@ async def get_watch_options(
         title: The movie title, e.g. "Arrival".
         year: The release year, to tell apart movies with the same title. Optional.
     """
-    deps: ToolDeps = params.app_resources
-    tmdb = deps.client_tmdb
+    tmdb = params.app_resources.client_tmdb
 
     movie = await resolve_movie(tmdb, title, year)
     if movie is None:
@@ -342,8 +337,7 @@ async def discover_movies(
         max_runtime_minutes: The longest runtime in minutes. Optional.
         page: Which page of results to return, starting at 1. Ask for the next page for more.
     """
-    deps: ToolDeps = params.app_resources
-    tmdb = deps.client_tmdb
+    tmdb = params.app_resources.client_tmdb
 
     # Sorting by rating alone would put films with a handful of votes on top.
     query = {
@@ -386,8 +380,7 @@ async def get_filmography(
     Args:
         name: The person's name, e.g. "Denis Villeneuve".
     """
-    deps: ToolDeps = params.app_resources
-    tmdb = deps.client_tmdb
+    tmdb = params.app_resources.client_tmdb
 
     response = await tmdb.get("/search/person", params={"query": name})
     people = response.raise_for_status().json()["results"]

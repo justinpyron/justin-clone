@@ -4,8 +4,6 @@ from datetime import UTC, datetime
 
 from pipecat.services.llm_service import FunctionCallParams
 
-from app.session.tool_deps import ToolDeps
-
 
 def to_local_time(unix_time: int, utc_offset_seconds: int) -> str:
     local_time = datetime.fromtimestamp(unix_time + utc_offset_seconds, UTC)
@@ -19,8 +17,7 @@ async def get_current_weather(params: FunctionCallParams, city: str):
         city: City name, with the full state or country name if needed,
             e.g. "Springfield, Illinois". Don't abbreviate the state.
     """
-    deps: ToolDeps = params.app_resources
-    client = deps.client_openweathermap
+    client = params.app_resources.client_openweathermap
 
     geocode = await client.get("/geo/1.0/direct", params={"q": city, "limit": 1})
     locations = geocode.raise_for_status().json()
