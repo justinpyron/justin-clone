@@ -29,8 +29,9 @@ from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from app.agent_config import build_agent_config
-from app.deps import Deps
+from app.mode_config import build_mode_config
+from app.pipeline_config import PipelineConfig
+from app.tool_deps import ToolDeps
 
 # The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
@@ -68,19 +69,18 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
 
 def create_worker(
     transport: BaseTransport,
-    deps: Deps,
-    audio_in_rate: int,
-    audio_out_rate: int,
+    deps: ToolDeps,
+    pipeline_config: PipelineConfig,
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. `run_agent` runs it."""
-    agent_config = build_agent_config(deps.mode)
+    mode_config = build_mode_config(deps.mode)
 
     stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
     llm = AnthropicLLMService(
         api_key=os.environ["ANTHROPIC_API_KEY"],
         settings=AnthropicLLMService.Settings(
             model=LLM_MODEL,
-            system_instruction=agent_config.system_instruction,
+            system_instruction=mode_config.system_instruction,
         ),
     )
     tts = DeepgramFluxTTSService(
@@ -91,7 +91,7 @@ def create_worker(
     # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
     # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
     # adds latency, and Flux then overrides it, so the model is never used.
-    context = LLMContext(tools=agent_config.tools)
+    context = LLMContext(tools=mode_config.tools)
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies()),
@@ -112,8 +112,8 @@ def create_worker(
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(
-            audio_in_sample_rate=audio_in_rate,
-            audio_out_sample_rate=audio_out_rate,
+            audio_in_sample_rate=pipeline_config.audio_in_rate,
+            audio_out_sample_rate=pipeline_config.audio_out_rate,
             enable_metrics=True,
             enable_usage_metrics=True,
         ),
@@ -168,18 +168,16 @@ async def limit_call_duration(worker: PipelineWorker):
 
 async def run_agent(
     transport: BaseTransport,
-    deps: Deps,
-    audio_in_rate: int = 16000,
-    audio_out_rate: int = 24000,
+    deps: ToolDeps,
+    pipeline_config: PipelineConfig,
     handle_sigint: bool = False,
 ) -> None:
     """Run the agent for one session on `transport` until it ends.
 
-    `bot()` supplies the transport and the session's Deps. The audio rates default to
-    Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC. Leave `handle_sigint` off
-    when the server (uvicorn, the dev runner) owns SIGINT.
+    `bot()` supplies the transport, the session's ToolDeps, and its PipelineConfig. Leave
+    `handle_sigint` off when the server (uvicorn, the dev runner) owns SIGINT.
     """
-    worker = create_worker(transport, deps, audio_in_rate, audio_out_rate)
+    worker = create_worker(transport, deps, pipeline_config)
     runner = WorkerRunner(handle_sigint=handle_sigint)
     await runner.add_workers(worker)
 
