@@ -4,6 +4,9 @@ Both hosts call `bot()` once per connection:
 - Production server (app/server.py)
 - Dev runner (local.py)
 
+Keep the name `bot()`: Pipecat's dev runner looks it up by that name in local.py. An import
+alias there would also work, but following Pipecat's convention is clearer.
+
 This file and app/agent.py exist to split two different pieces of logic: connection details
 with clients live here, and conversation logic lives in app/agent.py. `bot()` is the only code
 that reads `runner_args`. It turns the details in them, like the kind of connection and the
