@@ -27,7 +27,7 @@ class ToolDeps:
     If a tool needs it, it goes here. That covers three kinds of things:
     - State that changes during the session, like `mode`
     - Facts about the session, like the phone numbers
-    - Clients the tools share, like a database connection
+    - Clients the tools share, like HTTP clients
 
     If the pipeline needs it, like the audio sample rates, it goes in PipelineConfig instead.
     """
