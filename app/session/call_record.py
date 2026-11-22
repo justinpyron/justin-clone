@@ -65,12 +65,17 @@ class CallRecord:
             )
         )
 
-    def save(self, output_dir: Path, context: LLMContext, system_instruction: str) -> Path:
-        """Write transcript.json and model_messages.json to a new folder in `output_dir`.
+    def save(
+        self,
+        call_records_dir: Path,
+        context: LLMContext,
+        system_instruction: str,
+    ) -> Path:
+        """Write transcript.json and model_messages.json to a new folder in `call_records_dir`.
 
         Returns the folder. Its name starts with the call's start time, so folders sort in order.
         """
-        folder = output_dir / f"{self.started_at:%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}"
+        folder = call_records_dir / f"{self.started_at:%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:8]}"
         folder.mkdir(parents=True)
 
         transcript = {
