@@ -11,12 +11,12 @@ from pipecat.runner.types import RunnerArguments
 # Mode from there would be a cycle.
 Mode = Literal["movies", "weather"]
 
-# httpx's default limits, except that idle connections stay open for 60 seconds, not 5.
+# httpx's default limits, except that idle connections stay open for 5 minutes, not 5 seconds.
 # Tool calls are often more than 5 seconds apart, so the default would rarely reuse one.
 HTTP_LIMITS = httpx.Limits(
     max_connections=100,
     max_keepalive_connections=20,
-    keepalive_expiry=60,
+    keepalive_expiry=300,
 )
 
 
