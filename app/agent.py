@@ -80,7 +80,10 @@ def create_stt(config: STTConfig) -> STTService:
 
 
 def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
-    """Build the LLM service that `config` names, starting with `system_instruction`."""
+    """Build the LLM service that `config` names, starting with `system_instruction`.
+
+    Thinking is always off: on a call, a fast reply matters more than a deeper one.
+    """
     match config.provider:
         case "anthropic":
             return AnthropicLLMService(
@@ -88,6 +91,7 @@ def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
                 settings=AnthropicLLMService.Settings(
                     model=config.model,
                     system_instruction=system_instruction,
+                    thinking=AnthropicLLMService.ThinkingConfig(type="disabled"),
                 ),
             )
         case "openai":
@@ -96,6 +100,7 @@ def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
                 settings=OpenAILLMService.Settings(
                     model=config.model,
                     system_instruction=system_instruction,
+                    extra={"reasoning_effort": "none"},
                 ),
             )
     raise ValueError(f"Unknown LLM provider: {config.provider}")
