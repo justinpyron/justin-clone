@@ -1,8 +1,11 @@
 """Tests for the movie tools' own logic. TMDB is mocked, so nothing here touches the network."""
 
+from types import SimpleNamespace
+
 import httpx
 import pytest
 
+from app.session.tool_deps import create_client_tmdb
 from app.tools.movies import (
     MAX_FILMOGRAPHY_MOVIES,
     MAX_MOVIES,
@@ -10,7 +13,6 @@ from app.tools.movies import (
     FilmographyToolResult,
     discover_movies,
     resolve_movie,
-    tmdb_client,
 )
 
 TMDB_PAGE_SIZE = 20  # Results per page from TMDB's /discover/movie.
@@ -26,13 +28,18 @@ def tmdb_token(monkeypatch):
 class FakeParams:
     """Stands in for Pipecat's FunctionCallParams: captures what a tool sends to the LLM."""
 
+    def __init__(self, tmdb: httpx.AsyncClient):
+        # Stands in for ToolDeps, with only the field the movie tools read.
+        self.app_resources = SimpleNamespace(client_tmdb=tmdb)
+
     async def result_callback(self, result: dict) -> None:
         self.result = result
 
 
 async def run(tool, **arguments) -> dict:
-    params = FakeParams()
-    await tool(params, **arguments)
+    async with create_client_tmdb() as tmdb:
+        params = FakeParams(tmdb)
+        await tool(params, **arguments)
     return params.result
 
 
@@ -115,7 +122,7 @@ async def resolve(respx_mock, results: list[dict], title: str, year: int | None 
     route = respx_mock.get(SEARCH_URL).mock(
         return_value=httpx.Response(200, json={"results": results})
     )
-    async with tmdb_client() as tmdb:
+    async with create_client_tmdb() as tmdb:
         match = await resolve_movie(tmdb, title, year)
     return match, route.calls.last.request
 

@@ -40,10 +40,12 @@ class ToolDeps:
     from_number: str | None
 
     # === Clients ===
+    client_tmdb: httpx.AsyncClient
     client_openweathermap: httpx.AsyncClient
 
     async def aclose(self) -> None:
         """Close the clients. bot() calls this when the session ends."""
+        await self.client_tmdb.aclose()
         await self.client_openweathermap.aclose()
 
 
@@ -56,6 +58,7 @@ def build_tool_deps(runner_args: RunnerArguments) -> ToolDeps:
         mode=pick_mode(to_number, runner_args.body),
         to_number=to_number,
         from_number=from_number,
+        client_tmdb=create_client_tmdb(),
         client_openweathermap=create_client_openweathermap(),
     )
 
@@ -73,6 +76,16 @@ def pick_mode(to_number: str | None, runner_args_body: dict | None) -> Mode:
         valid = ", ".join(get_args(Mode))
         raise ValueError(f'"{mode}" is not a valid mode. Valid modes: {valid}.')
     return mode
+
+
+def create_client_tmdb() -> httpx.AsyncClient:
+    """A TMDB client that sends the API token with every request."""
+    return httpx.AsyncClient(
+        base_url="https://api.themoviedb.org/3",
+        headers={"Authorization": f"Bearer {os.environ['TMDB_API_TOKEN']}"},
+        timeout=5,
+        limits=HTTP_LIMITS,
+    )
 
 
 def create_client_openweathermap() -> httpx.AsyncClient:

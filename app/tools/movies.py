@@ -1,14 +1,14 @@
 """Movie tools backed by the TMDB API (themoviedb.org)."""
 
 import functools
-import os
 
 import httpx
 from loguru import logger
 from pipecat.services.llm_service import FunctionCallParams
 from pydantic import BaseModel, ValidationError
 
-TMDB_URL = "https://api.themoviedb.org/3"
+from app.session.tool_deps import ToolDeps
+
 # The most movies a tool lists at once. Short lists are easier to say aloud.
 MAX_MOVIES = 5
 # A filmography gets a longer list, since callers ask "what else has she been in?".
@@ -201,15 +201,6 @@ class FilmographyToolResult(BaseModel):
 # ===== TMDB helpers =====
 
 
-def tmdb_client() -> httpx.AsyncClient:
-    """A TMDB client. Use it as `async with tmdb_client() as tmdb:`."""
-    return httpx.AsyncClient(
-        base_url=TMDB_URL,
-        headers={"Authorization": f"Bearer {os.environ['TMDB_API_TOKEN']}"},
-        timeout=5,
-    )
-
-
 def tmdb_tool(tool):
     """Send the result a tool returns to the LLM, or an ErrorToolResult if TMDB fails."""
 
@@ -271,11 +262,13 @@ async def get_movie_details(
         title: The movie title, e.g. "Dune: Part Two".
         year: The release year, to tell apart movies with the same title. Optional.
     """
-    async with tmdb_client() as tmdb:
-        movie = await resolve_movie(tmdb, title, year)
-        if movie is None:
-            return NotFoundToolResult()
-        response = await tmdb.get(f"/movie/{movie.id}", params={"append_to_response": "credits"})
+    deps: ToolDeps = params.app_resources
+    tmdb = deps.client_tmdb
+
+    movie = await resolve_movie(tmdb, title, year)
+    if movie is None:
+        return NotFoundToolResult()
+    response = await tmdb.get(f"/movie/{movie.id}", params={"append_to_response": "credits"})
     return MovieDetailsToolResult.from_tmdb(response.raise_for_status().json())
 
 
@@ -289,11 +282,13 @@ async def get_recommendations(
         title: The movie the caller likes, e.g. "Good Will Hunting".
         year: The release year, to tell apart movies with the same title. Optional.
     """
-    async with tmdb_client() as tmdb:
-        movie = await resolve_movie(tmdb, title, year)
-        if movie is None:
-            return NotFoundToolResult()
-        response = await tmdb.get(f"/movie/{movie.id}/recommendations")
+    deps: ToolDeps = params.app_resources
+    tmdb = deps.client_tmdb
+
+    movie = await resolve_movie(tmdb, title, year)
+    if movie is None:
+        return NotFoundToolResult()
+    response = await tmdb.get(f"/movie/{movie.id}/recommendations")
     results = response.raise_for_status().json()["results"][:MAX_MOVIES]
     return RecommendationsToolResult(
         title=movie.title,
@@ -312,11 +307,13 @@ async def get_watch_options(
         title: The movie title, e.g. "Arrival".
         year: The release year, to tell apart movies with the same title. Optional.
     """
-    async with tmdb_client() as tmdb:
-        movie = await resolve_movie(tmdb, title, year)
-        if movie is None:
-            return NotFoundToolResult()
-        response = await tmdb.get(f"/movie/{movie.id}/watch/providers")
+    deps: ToolDeps = params.app_resources
+    tmdb = deps.client_tmdb
+
+    movie = await resolve_movie(tmdb, title, year)
+    if movie is None:
+        return NotFoundToolResult()
+    response = await tmdb.get(f"/movie/{movie.id}/watch/providers")
     return WatchOptionsToolResult.from_tmdb(movie, response.raise_for_status().json())
 
 
@@ -345,6 +342,9 @@ async def discover_movies(
         max_runtime_minutes: The longest runtime in minutes. Optional.
         page: Which page of results to return, starting at 1. Ask for the next page for more.
     """
+    deps: ToolDeps = params.app_resources
+    tmdb = deps.client_tmdb
+
     # Sorting by rating alone would put films with a handful of votes on top.
     query = {
         "sort_by": "vote_average.desc",
@@ -366,8 +366,7 @@ async def discover_movies(
     if max_runtime_minutes:
         query["with_runtime.lte"] = max_runtime_minutes
 
-    async with tmdb_client() as tmdb:
-        response = await tmdb.get("/discover/movie", params=query)
+    response = await tmdb.get("/discover/movie", params=query)
     # We page through TMDB's first 20 results. Pages past those come back empty.
     first = (max(page, 1) - 1) * MAX_MOVIES
     results = response.raise_for_status().json()["results"][first : first + MAX_MOVIES]
@@ -387,11 +386,13 @@ async def get_filmography(
     Args:
         name: The person's name, e.g. "Denis Villeneuve".
     """
-    async with tmdb_client() as tmdb:
-        response = await tmdb.get("/search/person", params={"query": name})
-        people = response.raise_for_status().json()["results"]
-        if not people:
-            return NotFoundToolResult()
-        person = max(people, key=lambda p: p["popularity"])
-        response = await tmdb.get(f"/person/{person['id']}/movie_credits")
+    deps: ToolDeps = params.app_resources
+    tmdb = deps.client_tmdb
+
+    response = await tmdb.get("/search/person", params={"query": name})
+    people = response.raise_for_status().json()["results"]
+    if not people:
+        return NotFoundToolResult()
+    person = max(people, key=lambda p: p["popularity"])
+    response = await tmdb.get(f"/person/{person['id']}/movie_credits")
     return FilmographyToolResult.from_tmdb(person, response.raise_for_status().json())
