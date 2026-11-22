@@ -46,7 +46,12 @@ class PipelineConfig:
 DEFAULT_PIPELINE_CONFIG = PipelineConfig(
     stt=STTConfig(provider="deepgram_flux", model="flux-general-en"),
     llm=LLMConfig(provider="anthropic", model="claude-haiku-5-5"),
-    tts=TTSConfig(provider="deepgram_flux", voice="flux-cole-en"),
+    # The voice is a Cartesia clone of Justin's voice.
+    tts=TTSConfig(
+        provider="cartesia",
+        voice="9328871f-9a62-404d-85c5-fdc2c51de112",
+        model="sonic-3.6",
+    ),
 )
 
 
