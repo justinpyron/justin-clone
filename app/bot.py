@@ -40,6 +40,7 @@ async def bot(runner_args: RunnerArguments) -> None:
     deps = build_tool_deps(runner_args)
     pipeline_config = build_pipeline_config(runner_args)
     logger.info(f"Starting bot in mode: {deps.mode}")
+    logger.info(f"Pipeline config: {pipeline_config}")
     if deps.from_number:
         logger.info(f"Call from {deps.from_number} to {deps.to_number}")
 

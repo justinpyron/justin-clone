@@ -25,19 +25,19 @@ from pipecat.services.anthropic.llm import AnthropicLLMService
 from pipecat.services.cartesia.tts import CartesiaTTSService  # noqa: F401  (kept to switch back)
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
+from pipecat.services.llm_service import LLMService
+from pipecat.services.stt_service import STTService
+from pipecat.services.tts_service import TTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from app.mode_config import build_mode_config
-from app.pipeline_config import PipelineConfig
+from app.pipeline_config import LLMConfig, PipelineConfig, STTConfig, TTSConfig
 from app.tool_deps import ToolDeps
 
 # The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
-LLM_MODEL = "claude-haiku-5-5"
-# Deepgram Flux TTS model. Pipecat calls it the "voice"; Deepgram passes it as the model.
-TTS_VOICE_ID = "flux-cole-en"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
@@ -67,6 +67,43 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
         await super().on_push_frame(data)
 
 
+def create_stt(config: STTConfig) -> STTService:
+    """Build the STT service that `config` names."""
+    match config.provider:
+        case "deepgram_flux":
+            return DeepgramFluxSTTService(
+                api_key=os.environ["DEEPGRAM_API_KEY"],
+                settings=DeepgramFluxSTTService.Settings(model=config.model),
+            )
+    raise ValueError(f"Unknown STT provider: {config.provider}")
+
+
+def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
+    """Build the LLM service that `config` names, starting with `system_instruction`."""
+    match config.provider:
+        case "anthropic":
+            return AnthropicLLMService(
+                api_key=os.environ["ANTHROPIC_API_KEY"],
+                settings=AnthropicLLMService.Settings(
+                    model=config.model,
+                    system_instruction=system_instruction,
+                ),
+            )
+    raise ValueError(f"Unknown LLM provider: {config.provider}")
+
+
+def create_tts(config: TTSConfig) -> TTSService:
+    """Build the TTS service that `config` names."""
+    match config.provider:
+        case "deepgram_flux":
+            # Flux takes only a voice: Pipecat calls Deepgram's model the "voice".
+            return DeepgramFluxTTSService(
+                api_key=os.environ["DEEPGRAM_API_KEY"],
+                settings=DeepgramFluxTTSService.Settings(voice=config.voice),
+            )
+    raise ValueError(f"Unknown TTS provider: {config.provider}")
+
+
 def create_worker(
     transport: BaseTransport,
     deps: ToolDeps,
@@ -75,22 +112,10 @@ def create_worker(
     """Build the voice agent's worker for any transport. `run_agent` runs it."""
     mode_config = build_mode_config(deps.mode)
 
-    stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
-    llm = AnthropicLLMService(
-        api_key=os.environ["ANTHROPIC_API_KEY"],
-        settings=AnthropicLLMService.Settings(
-            model=LLM_MODEL,
-            system_instruction=mode_config.system_instruction,
-        ),
-    )
-    tts = DeepgramFluxTTSService(
-        api_key=os.environ["DEEPGRAM_API_KEY"],
-        settings=DeepgramFluxTTSService.Settings(voice=TTS_VOICE_ID),
-    )
+    stt = create_stt(pipeline_config.stt)
+    llm = create_llm(pipeline_config.llm, mode_config.system_instruction)
+    tts = create_tts(pipeline_config.tts)
 
-    # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
-    # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
-    # adds latency, and Flux then overrides it, so the model is never used.
     context = LLMContext(tools=mode_config.tools)
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
