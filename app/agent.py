@@ -66,7 +66,10 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
 
 
 def create_worker(
-    transport: BaseTransport, deps: Deps, audio_in_rate: int, audio_out_rate: int
+    transport: BaseTransport,
+    deps: Deps,
+    audio_in_rate: int,
+    audio_out_rate: int,
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. `run_agent` runs it."""
     agent_config = build_agent_config(deps.mode)
