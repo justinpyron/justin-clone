@@ -2,41 +2,28 @@
 
 from dataclasses import dataclass
 from textwrap import dedent
-from typing import Literal, get_args
+from typing import get_args
 
 from pipecat.frames.frames import (
     FunctionCallResultProperties,
     LLMRunFrame,
     LLMUpdateSettingsFrame,
 )
-from pipecat.runner.types import RunnerArguments
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.services.settings import LLMSettings
 
 from app.prompts import PROMPT_BASE, PROMPT_MOVIES, PROMPT_WEATHER
+from app.session.tool_deps import Mode, ToolDeps
 from app.tools import TOOLS_MOVIES, TOOLS_WEATHER
-
-Mode = Literal["movies", "weather"]
 
 MODE_PROMPTS: dict[Mode, str] = {"movies": PROMPT_MOVIES, "weather": PROMPT_WEATHER}
 MODE_TOOLS: dict[Mode, list] = {"movies": TOOLS_MOVIES, "weather": TOOLS_WEATHER}
 
 
-@dataclass
-class Deps:
-    """What every tool receives, as `params.app_resources`. One per agent session."""
-
-    mode: Mode  # the active mode; only switch_mode changes it
-
-
-def load_deps(runner_args: RunnerArguments) -> Deps:
-    """Build an agent session's Deps from its runner body, e.g. `{"mode": "weather"}`."""
-    body = runner_args.body or {}
-    return Deps(mode=body.get("mode", "movies"))
-
-
 @dataclass(frozen=True)
-class AgentConfig:
+class ModeConfig:
+    """What the LLM gets in one mode: its system prompt and tools."""
+
     system_instruction: str
     tools: list
 
@@ -46,29 +33,29 @@ def build_system_instruction(mode: Mode) -> str:
     # Dedent the template before filling it in: the prompts are already dedented.
     template = dedent(
         """
-        # GENERAL
-        {base}
+        ## GENERAL INSTRUCTIONS
+        {base_prompt}
 
-        # CURRENT MODE
+        ## CURRENT MODE
         {mode_prompt}
         """
     ).strip()
     return template.format(
-        base=PROMPT_BASE,
+        base_prompt=PROMPT_BASE,
         mode_prompt=MODE_PROMPTS[mode],
     )
 
 
-def build_agent_config(mode: Mode) -> AgentConfig:
-    """Build the agent's system prompt and tools for `mode`. Pure: reads nothing else."""
-    return AgentConfig(
+def build_mode_config(mode: Mode) -> ModeConfig:
+    """Build the system prompt and tools for `mode`. Pure: reads nothing else."""
+    return ModeConfig(
         system_instruction=build_system_instruction(mode),
         tools=[*MODE_TOOLS[mode], switch_mode],
     )
 
 
 # Why switch_mode is defined here and not in app/tools/:
-# switch_mode calls build_agent_config, and build_agent_config puts switch_mode in every mode's
+# switch_mode calls build_mode_config, and build_mode_config puts switch_mode in every mode's
 # tool list. Each needs the other, so they live in one file. In app/tools/, the imports would
 # form a cycle: this file imports app.tools, which would import switch_mode, which imports
 # this file.
@@ -89,7 +76,7 @@ async def switch_mode(params: FunctionCallParams, mode: str):
     Args:
         mode: The mode to switch to: "movies" or "weather".
     """
-    deps: Deps = params.app_resources
+    deps: ToolDeps = params.app_resources
     if mode not in get_args(Mode):
         valid = ", ".join(get_args(Mode))
         await params.result_callback(
@@ -102,15 +89,15 @@ async def switch_mode(params: FunctionCallParams, mode: str):
         )
         return
 
-    config = build_agent_config(mode)  # build first: a failure changes nothing
+    mode_config = build_mode_config(mode)  # build first: a failure changes nothing
     deps.mode = mode
 
     async def apply():
-        params.context.set_tools(config.tools)
+        params.context.set_tools(mode_config.tools)
         await params.pipeline_worker.queue_frames(
             [
                 LLMUpdateSettingsFrame(
-                    delta=LLMSettings(system_instruction=config.system_instruction)
+                    delta=LLMSettings(system_instruction=mode_config.system_instruction)
                 ),
                 LLMRunFrame(),
             ]

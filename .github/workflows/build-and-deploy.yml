@@ -63,7 +63,7 @@ jobs:
             ${{ env.IMAGE }}:latest
 
       # Step 9: Deploy to Cloud Run
-      # --timeout is a hard cap on call length: a bit above MAX_CALL_SECONDS (600 s).
+      # --timeout is a hard cap on call length: a bit above MAX_CALL_SECS (600 s).
       # --concurrency is the number of simultaneous calls per instance (tune after measuring).
       # --allow-unauthenticated because Telnyx can't send IAM credentials.
       # Keep --min-instances=0: any higher value bills for idle instances.

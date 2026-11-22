@@ -25,22 +25,24 @@ from pipecat.services.anthropic.llm import AnthropicLLMService
 from pipecat.services.cartesia.tts import CartesiaTTSService  # noqa: F401  (kept to switch back)
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
+from pipecat.services.llm_service import LLMService
+from pipecat.services.stt_service import STTService
+from pipecat.services.tts_service import TTSService
 from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from app.config import Deps, build_agent_config
+from app.session.mode_config import build_mode_config
+from app.session.pipeline_config import LLMConfig, PipelineConfig, STTConfig, TTSConfig
+from app.session.tool_deps import ToolDeps
 
 # The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"
-LLM_MODEL = "claude-haiku-5-5"
-# Deepgram Flux TTS model. Pipecat calls it the "voice"; Deepgram passes it as the model.
-TTS_VOICE_ID = "flux-cole-en"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
-# MAX_CALL_SECONDS env var to override it, e.g. a short value to test the goodbye.
-DEFAULT_MAX_CALL_SECONDS = 600
+# MAX_CALL_SECS env var to override it, e.g. a short value to test the goodbye.
+DEFAULT_MAX_CALL_SECS = 600
 
 
 class SingleToolSpanObserver(BraintrustPipecatObserver):
@@ -65,29 +67,56 @@ class SingleToolSpanObserver(BraintrustPipecatObserver):
         await super().on_push_frame(data)
 
 
+def create_stt(config: STTConfig) -> STTService:
+    """Build the STT service that `config` names."""
+    match config.provider:
+        case "deepgram_flux":
+            return DeepgramFluxSTTService(
+                api_key=os.environ["DEEPGRAM_API_KEY"],
+                settings=DeepgramFluxSTTService.Settings(model=config.model),
+            )
+    raise ValueError(f"Unknown STT provider: {config.provider}")
+
+
+def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
+    """Build the LLM service that `config` names, starting with `system_instruction`."""
+    match config.provider:
+        case "anthropic":
+            return AnthropicLLMService(
+                api_key=os.environ["ANTHROPIC_API_KEY"],
+                settings=AnthropicLLMService.Settings(
+                    model=config.model,
+                    system_instruction=system_instruction,
+                ),
+            )
+    raise ValueError(f"Unknown LLM provider: {config.provider}")
+
+
+def create_tts(config: TTSConfig) -> TTSService:
+    """Build the TTS service that `config` names."""
+    match config.provider:
+        case "deepgram_flux":
+            # Flux takes only a voice: Pipecat calls Deepgram's model the "voice".
+            return DeepgramFluxTTSService(
+                api_key=os.environ["DEEPGRAM_API_KEY"],
+                settings=DeepgramFluxTTSService.Settings(voice=config.voice),
+            )
+    raise ValueError(f"Unknown TTS provider: {config.provider}")
+
+
 def create_worker(
-    transport: BaseTransport, deps: Deps, audio_in_rate: int, audio_out_rate: int
+    transport: BaseTransport,
+    deps: ToolDeps,
+    pipeline_config: PipelineConfig,
 ) -> PipelineWorker:
     """Build the voice agent's worker for any transport. `run_agent` runs it."""
-    config = build_agent_config(deps.mode)
+    mode_config = build_mode_config(deps.mode)
 
-    stt = DeepgramFluxSTTService(api_key=os.environ["DEEPGRAM_API_KEY"])
-    llm = AnthropicLLMService(
-        api_key=os.environ["ANTHROPIC_API_KEY"],
-        settings=AnthropicLLMService.Settings(
-            model=LLM_MODEL,
-            system_instruction=config.system_instruction,
-        ),
-    )
-    tts = DeepgramFluxTTSService(
-        api_key=os.environ["DEEPGRAM_API_KEY"],
-        settings=DeepgramFluxTTSService.Settings(voice=TTS_VOICE_ID),
-    )
+    stt = create_stt(pipeline_config.stt)
+    llm = create_llm(pipeline_config.llm, mode_config.system_instruction)
+    tts = create_tts(pipeline_config.tts)
 
-    # Flux detects turns itself, so use its turn events directly. Otherwise Pipecat loads a
-    # local smart-turn model (ONNX) on every call. That is heavy, blocks the event loop and
-    # adds latency, and Flux then overrides it, so the model is never used.
-    context = LLMContext(tools=config.tools)
+    context = LLMContext(tools=mode_config.tools)
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(user_turn_strategies=ExternalUserTurnStrategies()),
@@ -108,8 +137,8 @@ def create_worker(
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(
-            audio_in_sample_rate=audio_in_rate,
-            audio_out_sample_rate=audio_out_rate,
+            audio_in_sample_rate=pipeline_config.audio_in_rate,
+            audio_out_sample_rate=pipeline_config.audio_out_rate,
             enable_metrics=True,
             enable_usage_metrics=True,
         ),
@@ -153,8 +182,8 @@ async def end_call_after(worker: PipelineWorker, seconds: float) -> None:
 
 @asynccontextmanager
 async def limit_call_duration(worker: PipelineWorker):
-    """Wrap `runner.run()` to end the call after MAX_CALL_SECONDS (default 600)."""
-    seconds = int(os.environ.get("MAX_CALL_SECONDS", DEFAULT_MAX_CALL_SECONDS))
+    """Wrap `runner.run()` to end the call after MAX_CALL_SECS (default 600)."""
+    seconds = int(os.environ.get("MAX_CALL_SECS", DEFAULT_MAX_CALL_SECS))
     timer = asyncio.create_task(end_call_after(worker, seconds))
     try:
         yield
@@ -164,18 +193,16 @@ async def limit_call_duration(worker: PipelineWorker):
 
 async def run_agent(
     transport: BaseTransport,
-    deps: Deps,
-    audio_in_rate: int = 16000,
-    audio_out_rate: int = 24000,
+    deps: ToolDeps,
+    pipeline_config: PipelineConfig,
     handle_sigint: bool = False,
 ) -> None:
     """Run the agent for one session on `transport` until it ends.
 
-    `bot()` supplies the transport and the session's Deps. The audio rates default to
-    Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC. Leave `handle_sigint` off
-    when the server (uvicorn, the dev runner) owns SIGINT.
+    `bot()` supplies the transport, the session's ToolDeps, and its PipelineConfig. Leave
+    `handle_sigint` off when the server (uvicorn, the dev runner) owns SIGINT.
     """
-    worker = create_worker(transport, deps, audio_in_rate, audio_out_rate)
+    worker = create_worker(transport, deps, pipeline_config)
     runner = WorkerRunner(handle_sigint=handle_sigint)
     await runner.add_workers(worker)
 

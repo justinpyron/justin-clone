@@ -1,4 +1,4 @@
-"""System prompt pieces. `build_system_instruction` in config.py joins them."""
+"""System prompt pieces. `build_system_instruction` in session/mode_config.py joins them."""
 
 from textwrap import dedent
 

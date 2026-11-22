@@ -1,0 +1,62 @@
+"""How the pipeline is built for one session: its PipelineConfig, built from its runner args."""
+
+from dataclasses import dataclass, replace
+from typing import Literal
+
+from pipecat.runner.types import RunnerArguments, TelnyxCallData
+
+TELEPHONY_SAMPLE_RATE = 8000
+
+
+@dataclass(frozen=True)
+class STTConfig:
+    provider: Literal["deepgram_flux"]
+    model: str
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    provider: Literal["anthropic"]
+    model: str
+
+
+@dataclass(frozen=True)
+class TTSConfig:
+    provider: Literal["deepgram_flux"]
+    voice: str
+    model: str | None = None  # None for providers that take only a voice, like Deepgram Flux
+
+
+@dataclass(frozen=True)
+class PipelineConfig:
+    """Everything that shapes how the pipeline is built. Fixed for the whole session.
+
+    It holds only plain values, like provider names and model IDs; agent.py builds the
+    services from them. If a tool needs it instead, it goes in ToolDeps.
+    """
+
+    stt: STTConfig
+    llm: LLMConfig
+    tts: TTSConfig
+    # The defaults are Pipecat's own (16 kHz in, 24 kHz out), which suit WebRTC.
+    audio_in_rate: int = 16000
+    audio_out_rate: int = 24000
+
+
+DEFAULT_PIPELINE_CONFIG = PipelineConfig(
+    stt=STTConfig(provider="deepgram_flux", model="flux-general-en"),
+    llm=LLMConfig(provider="anthropic", model="claude-haiku-5-5"),
+    tts=TTSConfig(provider="deepgram_flux", voice="flux-cole-en"),
+)
+
+
+def build_pipeline_config(runner_args: RunnerArguments) -> PipelineConfig:
+    """Build an agent session's PipelineConfig from its runner args."""
+    config = DEFAULT_PIPELINE_CONFIG
+    if isinstance(runner_args.call_data, TelnyxCallData):
+        config = replace(
+            config,
+            audio_in_rate=TELEPHONY_SAMPLE_RATE,
+            audio_out_rate=TELEPHONY_SAMPLE_RATE,
+        )
+    return config
