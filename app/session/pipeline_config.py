@@ -16,7 +16,7 @@ class STTConfig:
 
 @dataclass(frozen=True)
 class LLMConfig:
-    provider: Literal["anthropic"]
+    provider: Literal["anthropic", "openai"]
     model: str
 
 

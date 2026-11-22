@@ -26,6 +26,7 @@ from pipecat.services.cartesia.tts import CartesiaTTSService  # noqa: F401  (kep
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.services.llm_service import LLMService
+from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
 from pipecat.transports.base_transport import BaseTransport
@@ -85,6 +86,14 @@ def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
             return AnthropicLLMService(
                 api_key=os.environ["ANTHROPIC_API_KEY"],
                 settings=AnthropicLLMService.Settings(
+                    model=config.model,
+                    system_instruction=system_instruction,
+                ),
+            )
+        case "openai":
+            return OpenAILLMService(
+                api_key=os.environ["OPENAI_API_KEY"],
+                settings=OpenAILLMService.Settings(
                     model=config.model,
                     system_instruction=system_instruction,
                 ),
