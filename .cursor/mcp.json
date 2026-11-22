@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pipecat-context-hub": {
+      "command": "/Users/justinpyron/.local/share/uv/tools/pipecat-ai/bin/python3",
+      "args": ["-P", "-m", "pipecat_context_hub", "serve"]
+    }
+  }
+}
