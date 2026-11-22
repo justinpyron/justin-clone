@@ -22,10 +22,11 @@ from pipecat.processors.aggregators.llm_response_universal import (
 )
 from pipecat.processors.frame_processor import FrameDirection
 from pipecat.services.anthropic.llm import AnthropicLLMService
-from pipecat.services.cartesia.tts import CartesiaTTSService  # noqa: F401  (kept to switch back)
+from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
 from pipecat.services.llm_service import LLMService
+from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.stt_service import STTService
 from pipecat.services.tts_service import TTSService
 from pipecat.transports.base_transport import BaseTransport
@@ -79,7 +80,10 @@ def create_stt(config: STTConfig) -> STTService:
 
 
 def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
-    """Build the LLM service that `config` names, starting with `system_instruction`."""
+    """Build the LLM service that `config` names, starting with `system_instruction`.
+
+    Thinking is always off: on a call, a fast reply matters more than a deeper one.
+    """
     match config.provider:
         case "anthropic":
             return AnthropicLLMService(
@@ -87,6 +91,16 @@ def create_llm(config: LLMConfig, system_instruction: str) -> LLMService:
                 settings=AnthropicLLMService.Settings(
                     model=config.model,
                     system_instruction=system_instruction,
+                    thinking=AnthropicLLMService.ThinkingConfig(type="disabled"),
+                ),
+            )
+        case "openai":
+            return OpenAILLMService(
+                api_key=os.environ["OPENAI_API_KEY"],
+                settings=OpenAILLMService.Settings(
+                    model=config.model,
+                    system_instruction=system_instruction,
+                    extra={"reasoning_effort": "none"},
                 ),
             )
     raise ValueError(f"Unknown LLM provider: {config.provider}")
@@ -100,6 +114,11 @@ def create_tts(config: TTSConfig) -> TTSService:
             return DeepgramFluxTTSService(
                 api_key=os.environ["DEEPGRAM_API_KEY"],
                 settings=DeepgramFluxTTSService.Settings(voice=config.voice),
+            )
+        case "cartesia":
+            return CartesiaTTSService(
+                api_key=os.environ["CARTESIA_API_KEY"],
+                settings=CartesiaTTSService.Settings(model=config.model, voice=config.voice),
             )
     raise ValueError(f"Unknown TTS provider: {config.provider}")
 
