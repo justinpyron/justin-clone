@@ -5,7 +5,7 @@ from typing import Literal, get_args
 
 from pipecat.runner.types import RunnerArguments
 
-# Mode lives here, not in mode_config.py: mode_config.py imports this file, so importing
+# Mode lives here, not in mode_config.py: that file imports this one, so importing
 # Mode from there would be a cycle.
 Mode = Literal["movies", "weather"]
 

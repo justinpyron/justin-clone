@@ -13,7 +13,7 @@ from pipecat.services.llm_service import FunctionCallParams
 from pipecat.services.settings import LLMSettings
 
 from app.prompts import PROMPT_BASE, PROMPT_MOVIES, PROMPT_WEATHER
-from app.tool_deps import Mode, ToolDeps
+from app.session.tool_deps import Mode, ToolDeps
 from app.tools import TOOLS_MOVIES, TOOLS_WEATHER
 
 MODE_PROMPTS: dict[Mode, str] = {"movies": PROMPT_MOVIES, "weather": PROMPT_WEATHER}

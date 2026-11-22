@@ -32,9 +32,9 @@ from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
-from app.mode_config import build_mode_config
-from app.pipeline_config import LLMConfig, PipelineConfig, STTConfig, TTSConfig
-from app.tool_deps import ToolDeps
+from app.session.mode_config import build_mode_config
+from app.session.pipeline_config import LLMConfig, PipelineConfig, STTConfig, TTSConfig
+from app.session.tool_deps import ToolDeps
 
 # The first thing the caller hears. The LLM says it word for word when the call connects.
 GREETING = "Hey, I'm Justin's AI clone. How's it going?"

@@ -22,8 +22,8 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from app.agent import run_agent
-from app.pipeline_config import build_pipeline_config
-from app.tool_deps import build_tool_deps
+from app.session.pipeline_config import build_pipeline_config
+from app.session.tool_deps import build_tool_deps
 
 TRANSPORT_PARAMS = {
     "telnyx": lambda: FastAPIWebsocketParams(audio_in_enabled=True, audio_out_enabled=True),
