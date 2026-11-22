@@ -40,8 +40,8 @@ TTS_VOICE_ID = "flux-cole-en"
 # End the call if nobody speaks for this long.
 IDLE_TIMEOUT_SECS = 90
 # End the call after this long even if the conversation is active. Set the
-# MAX_CALL_SECONDS env var to override it, e.g. a short value to test the goodbye.
-DEFAULT_MAX_CALL_SECONDS = 600
+# MAX_CALL_SECS env var to override it, e.g. a short value to test the goodbye.
+DEFAULT_MAX_CALL_SECS = 600
 
 
 class SingleToolSpanObserver(BraintrustPipecatObserver):
@@ -157,8 +157,8 @@ async def end_call_after(worker: PipelineWorker, seconds: float) -> None:
 
 @asynccontextmanager
 async def limit_call_duration(worker: PipelineWorker):
-    """Wrap `runner.run()` to end the call after MAX_CALL_SECONDS (default 600)."""
-    seconds = int(os.environ.get("MAX_CALL_SECONDS", DEFAULT_MAX_CALL_SECONDS))
+    """Wrap `runner.run()` to end the call after MAX_CALL_SECS (default 600)."""
+    seconds = int(os.environ.get("MAX_CALL_SECS", DEFAULT_MAX_CALL_SECS))
     timer = asyncio.create_task(end_call_after(worker, seconds))
     try:
         yield

@@ -21,7 +21,7 @@ class Deps:
     from_number: str | None
 
 
-def load_deps(runner_args: RunnerArguments) -> Deps:
+def build_deps(runner_args: RunnerArguments) -> Deps:
     """Build an agent session's Deps from its runner args."""
     call = runner_args.call_data
     to_number = call.to_number if call else None

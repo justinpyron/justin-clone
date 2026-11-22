@@ -19,7 +19,7 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
 
 from app.agent import run_agent
-from app.deps import load_deps
+from app.deps import build_deps
 
 TELEPHONY_SAMPLE_RATE = 8000
 
@@ -37,7 +37,7 @@ async def bot(runner_args: RunnerArguments) -> None:
     transport = await create_transport(runner_args, TRANSPORT_PARAMS)
     # For phone calls, create_transport fills in runner_args.call_data from the call's
     # handshake, so read runner_args only after it.
-    deps = load_deps(runner_args)
+    deps = build_deps(runner_args)
     logger.info(f"Starting bot in mode: {deps.mode}")
 
     rates = {}
