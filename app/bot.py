@@ -14,6 +14,9 @@ call's phone numbers, into a transport, the session's ToolDeps, and its Pipeline
 calls `run_agent`, which builds the agent from them and runs it until the session ends.
 """
 
+import os
+from pathlib import Path
+
 from loguru import logger
 from pipecat.evals.transport import EvalTransportParams
 from pipecat.runner.types import RunnerArguments
@@ -43,12 +46,15 @@ async def bot(runner_args: RunnerArguments) -> None:
     logger.info(f"Pipeline config: {pipeline_config}")
     if deps.from_number:
         logger.info(f"Call from {deps.from_number} to {deps.to_number}")
+    # Where to save each call's transcript and model messages. Unset or empty saves nothing.
+    call_records_dir = os.environ.get("CALL_RECORDS_DIR")
 
     try:
         await run_agent(
             transport=transport,
             deps=deps,
             pipeline_config=pipeline_config,
+            call_records_dir=Path(call_records_dir) if call_records_dir else None,
             handle_sigint=runner_args.handle_sigint,
         )
     finally:

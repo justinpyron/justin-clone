@@ -3,6 +3,7 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from braintrust.integrations.pipecat import BraintrustPipecatObserver
 from loguru import logger
@@ -33,6 +34,7 @@ from pipecat.transports.base_transport import BaseTransport
 from pipecat.turns.user_turn_strategies import ExternalUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
+from app.session.call_record import CallRecord
 from app.session.mode_config import build_mode_config
 from app.session.pipeline_config import LLMConfig, PipelineConfig, STTConfig, TTSConfig
 from app.session.tool_deps import ToolDeps
@@ -127,8 +129,12 @@ def create_worker(
     transport: BaseTransport,
     deps: ToolDeps,
     pipeline_config: PipelineConfig,
-) -> PipelineWorker:
-    """Build the voice agent's worker for any transport. `run_agent` runs it."""
+    record: CallRecord,
+) -> tuple[PipelineWorker, LLMContext]:
+    """Build the voice agent's worker for any transport, and the context it runs on.
+
+    `run_agent` runs the worker. The turn handlers add each spoken turn to `record`.
+    """
     mode_config = build_mode_config(deps.mode)
 
     stt = create_stt(pipeline_config.stt)
@@ -182,14 +188,16 @@ def create_worker(
     @user_aggregator.event_handler("on_user_turn_stopped")
     async def on_user_turn_stopped(aggregator, strategy, message):
         logger.info(f"User: {message.content}")
+        record.add_user_turn(message)
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
         if message.content:
             suffix = " [interrupted]" if message.interrupted else ""
             logger.info(f"Bot: {message.content}{suffix}")
+        record.add_bot_turn(message)
 
-    return worker
+    return worker, context
 
 
 async def end_call_after(worker: PipelineWorker, seconds: float) -> None:
@@ -214,14 +222,22 @@ async def run_agent(
     transport: BaseTransport,
     deps: ToolDeps,
     pipeline_config: PipelineConfig,
+    call_records_dir: Path | None = None,
     handle_sigint: bool = False,
 ) -> None:
     """Run the agent for one session on `transport` until it ends.
 
-    `bot()` supplies the transport, the session's ToolDeps, and its PipelineConfig. Leave
-    `handle_sigint` off when the server (uvicorn, the dev runner) owns SIGINT.
+    `bot()` supplies the transport, the session's ToolDeps, and its PipelineConfig. If
+    `call_records_dir` is set, the call's transcript and model messages are saved there when
+    it ends. Leave `handle_sigint` off when the server (uvicorn, the dev runner) owns SIGINT.
     """
-    worker = create_worker(transport, deps, pipeline_config)
+    record = CallRecord()
+    worker, context = create_worker(
+        transport=transport,
+        deps=deps,
+        pipeline_config=pipeline_config,
+        record=record,
+    )
     runner = WorkerRunner(handle_sigint=handle_sigint)
     await runner.add_workers(worker)
 
@@ -229,5 +245,13 @@ async def run_agent(
     async def on_client_disconnected(transport, client):
         await runner.cancel()
 
-    async with limit_call_duration(worker):
-        await runner.run()
+    try:
+        async with limit_call_duration(worker):
+            await runner.run()
+    finally:
+        # Save once run() returns: by then the last turn is in, even if the caller hung up.
+        if call_records_dir:
+            # The final mode's prompt: switch_mode can change it during the call.
+            system_instruction = build_mode_config(deps.mode).system_instruction
+            folder = record.save(call_records_dir, context, system_instruction)
+            logger.info(f"Saved call record to {folder}")

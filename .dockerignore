@@ -8,4 +8,5 @@ __pycache__
 .ruff_cache
 tests
 evals
+call_records
 *.ipynb
