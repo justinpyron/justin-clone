@@ -24,11 +24,9 @@ class CallProfile:
 
 DEFAULT_PROFILE = CallProfile(mode="movies", pipeline_config=DEFAULT_PIPELINE_CONFIG)
 
-# Keys are written the way Telnyx sends the dialed number. bot() logs each call's numbers.
+# Keys are written the way Telnyx sends the dialed number
 PROFILES: dict[str, CallProfile] = {
-    # Movies line: the default setup, which runs on Claude Haiku.
     "+15555550100": DEFAULT_PROFILE,
-    # Weather line: the default setup, but on OpenAI's gpt-6-luna.
     "+15555550101": CallProfile(
         mode="weather",
         pipeline_config=replace(
