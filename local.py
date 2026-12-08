@@ -6,8 +6,8 @@ Run (from the repo root):
 Then open http://localhost:7860/client and click Connect to talk to the agent in your browser.
 The same server accepts the eval harness at ws://localhost:7860/ws.
 
-The runner calls `bot()` once for each connection. To start sessions in weather mode, pass
-`--runner-body` a file holding `mode: weather`.
+The runner calls `bot()` once for each connection. Local sessions have no dialed number, so they
+get the default call profile (app/session/call_profiles.py).
 """
 
 import braintrust

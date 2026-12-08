@@ -8,10 +8,11 @@ Keep the name `bot()`: Pipecat's dev runner looks it up by that name in local.py
 alias there would also work, but following Pipecat's convention is clearer.
 
 This file and app/agent.py exist to split two different pieces of logic: connection details
-with clients live here, and conversation logic lives in app/agent.py. `bot()` is the only code
+with clients live here, and agent logic lives in app/agent.py. `bot()` is the only code
 that reads `runner_args`. It turns the details in them, like the kind of connection and the
-call's phone numbers, into a transport, the session's ToolDeps, and its PipelineConfig. Then it
-calls `run_agent`, which builds the agent from them and runs it until the session ends.
+call's phone numbers, into a transport, the session's ToolDeps, and its PipelineConfig. The
+dialed number picks the call profile (app/session/call_profiles.py). Then it calls `run_agent`,
+which builds the agent from them and runs it until the session ends.
 """
 
 import os
@@ -42,10 +43,10 @@ async def bot(runner_args: RunnerArguments) -> None:
     # handshake, so read runner_args only after it.
     deps = build_tool_deps(runner_args)
     pipeline_config = build_pipeline_config(runner_args)
+    if deps.from_number and deps.to_number:
+        logger.info(f"Call from {deps.from_number} to {deps.to_number}")
     logger.info(f"Starting bot in mode: {deps.mode}")
     logger.info(f"Pipeline config: {pipeline_config}")
-    if deps.from_number:
-        logger.info(f"Call from {deps.from_number} to {deps.to_number}")
     # Where to save each call's transcript and model messages. Unset or empty saves nothing.
     call_records_dir = os.environ.get("CALL_RECORDS_DIR")
 

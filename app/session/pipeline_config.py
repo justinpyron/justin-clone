@@ -57,9 +57,12 @@ DEFAULT_PIPELINE_CONFIG = PipelineConfig(
 
 def build_pipeline_config(runner_args: RunnerArguments) -> PipelineConfig:
     """Build an agent session's PipelineConfig from its runner args."""
-    # Placeholder rule: use default configs
-    # The rule could use things like from/to phone numbers, etc.
-    config = DEFAULT_PIPELINE_CONFIG
+    # Imported here: call_profiles imports this file, so importing it at the top would be a
+    # cycle.
+    from app.session.call_profiles import profile_for, read_call_numbers
+
+    to_number, _ = read_call_numbers(runner_args)
+    config = profile_for(to_number).pipeline_config
     if isinstance(runner_args.call_data, TelnyxCallData):
         config = replace(
             config,
