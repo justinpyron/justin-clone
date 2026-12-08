@@ -1,0 +1,33 @@
+name: movies
+
+# An LLM plays the caller below and talks to the agent until it hangs up. The judge then reads
+# the conversation, with the agent's tool calls, to decide `success`, and scores every agent
+# reply against each judged metric.
+
+judge: !include ../../blocks/judge.yaml
+simulator: !include ../../blocks/simulator.yaml
+
+scenarios:
+  # Two tool calls on two turns: find a movie like one the caller loved, then where to watch it.
+  - name: something_like_arrival
+    persona: |
+      Riley, who loved Arrival and wants something like it to watch tonight. Takes the agent's
+      first good suggestion, wherever it streams. Answers briefly, one thing at a time. Patient:
+      when the agent says it's looking something up, waits for the answer.
+    goal: "Get a movie like Arrival to watch tonight, and find out where to stream it."
+    success: >-
+      the agent looked up movies similar to Arrival (a get_recommendations call), suggested
+      one, and told the caller where it can be watched (a get_watch_options call for that movie)
+    metrics:
+      # Replies are spoken aloud. A judged metric is scored per reply, and min_score is the share
+      # that must pass: 1 means every reply.
+      - name: spoken_style
+        criterion: "the reply reads as plain speech, with no lists, markdown or emojis"
+        min_score: 1
+      # A measured metric bounds the worst reply: here, the longest, in words.
+      - measure: words
+        max_value: 80
+    max_turns: 8
+    # The suite has no `repeat`, so this applies, and every run must pass. A caller never says
+    # the same thing twice, so one run proves little.
+    runs: 3

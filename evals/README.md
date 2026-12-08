@@ -26,6 +26,7 @@ evals/
   common/          # evals for any call, whatever the line; they get the default call profile
     suite.yaml     # suite manifest: one entry, the default call profile
     scripted/      # the caller's turns are written out
+    simulated/     # an LLM plays the caller
   per_line/        # evals for one phone line's call profile
     suite.yaml     # suite manifest: one entry per line
     scripted/      # one file per line
@@ -39,13 +40,14 @@ Scenario files pull in a block with e.g. `judge: !include ../../blocks/judge.yam
 that use the judge need it: those with an `eval:` criterion, and every simulation. Simulations
 also include `simulator: !include ../../blocks/simulator.yaml`.
 
-| `common/scripted/` file | Covers |
+| `common/` file | Covers |
 |---|---|
-| `greeting.yaml` | The agent speaks first and says it is an AI clone; it answers a hello. |
-| `persona.yaml` | Admits to being an AI clone and holds up under pressure; replies are fit to be spoken. |
-| `movies.yaml` | A `discover_movies` call from plain speech; a graceful not-found. |
-| `movie_chains.yaml` | Questions that need two tool calls, in order. **Fails today**: the agent answers some movie facts from memory. Kept as a baseline for tuning. |
-| `mid_conversation.yaml` | Single-step evals: `context:` seeds a conversation under way, and only the next step is graded (reply, tool choice, tool arguments). |
+| `scripted/greeting.yaml` | The agent speaks first and says it is an AI clone; it answers a hello. |
+| `scripted/persona.yaml` | Admits to being an AI clone and holds up under pressure; replies are fit to be spoken. |
+| `scripted/movies.yaml` | A `discover_movies` call from plain speech; a graceful not-found. |
+| `scripted/movie_chains.yaml` | Questions that need two tool calls, in order. **Fails today**: the agent answers some movie facts from memory. Kept as a baseline for tuning. |
+| `scripted/mid_conversation.yaml` | Single-step evals: `context:` seeds a conversation under way, and only the next step is graded (reply, tool choice, tool arguments). |
+| `simulated/movies.yaml` | A caller wants a movie like Arrival, then where to stream it: `get_recommendations`, then `get_watch_options`. Every reply must be plain speech and at most 80 words. Runs 3 times. |
 
 ## Prerequisites
 
@@ -76,14 +78,15 @@ PYTHONPATH=. pipecat eval run evals/common/scripted/ -v -t 15 --logs-dir evals/r
 
 ## Common suite
 
-`common/suite.yaml` runs every `common/` scenario once, on the default call profile (its entry
-has no runner body).
+`common/suite.yaml` runs every `common/` scenario once (the simulation 3 times, from its
+`runs:`), on the default call profile (its entry has no runner body).
 
 ```bash
 PYTHONPATH=. pipecat eval suite evals/common/suite.yaml
 ```
 
 - No need to start `local.py`: the suite starts its own agent for each run, from port 7900 up.
+  Run one suite at a time, or their agents collide on those ports.
 - It has no `repeat`, so it exits non-zero when a run fails. `movie_chains` fails today, so
   this suite does too.
 - Each suite run writes `evals/runs/common/<timestamp>/`.
@@ -102,6 +105,7 @@ PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
 ```
 
 - No need to start `local.py`: the suite starts its own agent for each run, from port 7900 up.
+  Run one suite at a time, or their agents collide on those ports.
 - `-p weather_line` runs one line only.
 - `repeat: 3` runs each scenario 3 times. The suite then reports a pass rate per scenario (e.g.
   2/3) and always exits 0, even when a run fails. `-r <n>` overrides it.
@@ -127,6 +131,8 @@ PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
 - In a simulation, give the persona every fact the agent might ask for, or it makes them up or
   stalls. The goal is what the caller wants; the harness already tells it to hang up once it has
   it. `success` is the agent's side of the goal, and can name the tool calls it must make.
+- The caller gets a turn whenever the agent pauses, including after "let me look that up". Make
+  the persona patient, or it may hang up before the answer arrives.
 - A failed simulation's conversation is in its run folder, in `logs/*.conversation.json`. Check
   whether the agent or the caller went wrong before changing the agent.
 

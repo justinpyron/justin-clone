@@ -8,7 +8,8 @@ spawn: "uv run python {bot} --port {port}"
 bots_dir: ../..  # the repo root, where local.py is
 scenarios_dir: .  # this folder: entries name a file in scripted/ or simulated/
 runs_dir: ../runs/common  # each suite run writes a <timestamp>/ folder here
-# No `repeat`: each scenario runs once, and the suite exits non-zero if any run fails.
+# No `repeat`: each scenario runs once (a simulation, as many times as its `runs:` says), and the
+# suite exits non-zero if any run fails.
 
 suite:
   - name: default_profile
@@ -19,3 +20,4 @@ suite:
       - scripted/movies
       - scripted/movie_chains  # fails today: see evals/README.md
       - scripted/mid_conversation
+      - simulated/movies
