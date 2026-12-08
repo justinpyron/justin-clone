@@ -16,7 +16,7 @@ suite:
   - name: movies_line
     bot: local.py
     runner_body:
-      data: { to_number: "+15555550100" }  # quoted, or YAML reads it as an integer
+      data: { to_number: "+17735002078" }  # quoted, or YAML reads it as an integer
     scenarios:
       - scripted/movies_line
       - simulated/movies_line
@@ -24,7 +24,7 @@ suite:
   - name: weather_line
     bot: local.py
     runner_body:
-      data: { to_number: "+15555550101" }
+      data: { to_number: "+15807129911" }
     scenarios:
       - scripted/weather_line
       - simulated/weather_line

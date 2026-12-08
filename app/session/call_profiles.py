@@ -26,8 +26,8 @@ DEFAULT_PROFILE = CallProfile(mode="movies", pipeline_config=DEFAULT_PIPELINE_CO
 
 # Keys are written the way Telnyx sends the dialed number
 PROFILES: dict[str, CallProfile] = {
-    "+15555550100": DEFAULT_PROFILE,
-    "+15555550101": CallProfile(
+    "+17735002078": DEFAULT_PROFILE,
+    "+15807129911": CallProfile(
         mode="weather",
         pipeline_config=replace(
             DEFAULT_PIPELINE_CONFIG,
@@ -41,7 +41,7 @@ def read_call_numbers(runner_args: RunnerArguments) -> tuple[str | None, str | N
     """The session's (to_number, from_number).
 
     A phone call's come from its handshake. Other sessions (local calls, evals) can set them in
-    the runner body, e.g. `{"to_number": "+15555550101"}`. Otherwise both are None.
+    the runner body, as `to_number` and `from_number`. Otherwise both are None.
     """
     # Check the number, not just call_data: eval sessions get call_data too, with no numbers.
     call = runner_args.call_data
