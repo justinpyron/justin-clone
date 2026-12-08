@@ -1,6 +1,6 @@
 name: mid_conversation
 
-judge: !include ../shared/judge.yaml
+judge: !include ../../blocks/judge.yaml
 
 # Single-step evals: `context:` seeds the agent with a conversation that is already under way
 # (tool calls and results included), one user turn follows, and we grade only the agent's next

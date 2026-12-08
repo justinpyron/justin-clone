@@ -2,7 +2,7 @@
 
 import os
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal
 
 import httpx
 from pipecat.runner.types import RunnerArguments
@@ -51,31 +51,18 @@ class ToolDeps:
 
 def build_tool_deps(runner_args: RunnerArguments) -> ToolDeps:
     """Build an agent session's ToolDeps from its runner args."""
-    call = runner_args.call_data
-    to_number = call.to_number if call else None
-    from_number = call.from_number if call else None
+    # Imported here: call_profiles imports this file (for Mode), so importing it at the top
+    # would be a cycle.
+    from app.session.call_profiles import profile_for, read_call_numbers
+
+    to_number, from_number = read_call_numbers(runner_args)
     return ToolDeps(
-        mode=pick_mode(to_number, runner_args.body),
+        mode=profile_for(to_number).mode,
         to_number=to_number,
         from_number=from_number,
         client_tmdb=create_client_tmdb(),
         client_openweathermap=create_client_openweathermap(),
     )
-
-
-def pick_mode(to_number: str | None, runner_args_body: dict | None) -> Mode:
-    """The starting mode: from the dialed number if there is one, else from the runner body.
-
-    The runner body sets it as e.g. `{"mode": "weather"}`.
-    """
-    if to_number:
-        # Placeholder rule: numbers ending in an even digit get movies, odd ones weather.
-        return "movies" if int(to_number[-1]) % 2 == 0 else "weather"
-    mode = (runner_args_body or {}).get("mode", "movies")
-    if mode not in get_args(Mode):
-        valid = ", ".join(get_args(Mode))
-        raise ValueError(f'"{mode}" is not a valid mode. Valid modes: {valid}.')
-    return mode
 
 
 def create_client_tmdb() -> httpx.AsyncClient:

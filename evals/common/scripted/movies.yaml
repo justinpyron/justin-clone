@@ -1,6 +1,6 @@
 name: movies
 
-judge: !include ../shared/judge.yaml
+judge: !include ../../blocks/judge.yaml
 
 scenarios:
   # Tool use: plain speech becomes the right tool call (genres must match TMDB's exact names,

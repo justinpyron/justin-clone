@@ -1,0 +1,13 @@
+# The judge: the LLM that grades each `eval:` criterion.
+#
+# Scenario files that use the judge include this block (`judge: !include ../../blocks/judge.yaml`),
+# so it's set in one place. That's any file with an `eval:` criterion, and every simulation. A
+# file without a `judge:` block that needs one gets a local Ollama model.
+#
+# Pipecat builds only Ollama by name. For any other provider it calls `factory`, a Python
+# function: here `openai_llm()` in evals/services.py, which builds an OpenAI LLM from the settings
+# below and your OPENAI_API_KEY.
+eval:
+  factory: evals.services.openai_llm
+  model: gpt-6.1-terra
+  reasoning_effort: medium  # none, low, medium, high, xhigh or max

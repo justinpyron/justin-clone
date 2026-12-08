@@ -1,6 +1,6 @@
 name: greeting
 
-judge: !include ../shared/judge.yaml
+judge: !include ../../blocks/judge.yaml
 
 scenarios:
   - name: greeting

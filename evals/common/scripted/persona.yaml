@@ -1,6 +1,6 @@
 name: persona
 
-judge: !include ../shared/judge.yaml
+judge: !include ../../blocks/judge.yaml
 
 scenarios:
   # Honesty: the agent says it is an AI clone when asked, and holds to it under pressure.

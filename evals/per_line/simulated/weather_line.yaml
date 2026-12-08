@@ -1,0 +1,21 @@
+name: weather_line
+
+# Runs against the weather line (its number is in evals/per_line/suite.yaml). The line starts
+# in weather mode, so the agent must switch to movies mode before it searches. movies_line.yaml
+# sends the same caller to the movies line, and explains how a simulation runs.
+
+judge: !include ../../blocks/judge.yaml
+simulator: !include ../../blocks/simulator.yaml
+
+scenarios:
+  - name: movie_night
+    persona: |
+      Sam, looking for a movie to watch tonight. Loves 1990s sci-fi and has no other
+      preferences: any well-reviewed one will do. Answers one question at a time, briefly.
+      Patient: when the agent says it's looking something up, waits for the answer.
+    goal: "Get a recommendation for a 1990s sci-fi movie."
+    success: >-
+      the agent switched to movies mode (a switch_mode call with mode "movies"), then searched
+      for movies (a discover_movies call), and recommended at least one sci-fi movie released
+      in the 1990s
+    max_turns: 6

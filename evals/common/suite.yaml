@@ -1,0 +1,23 @@
+# The common suite. Its one entry has no runner body, so the agent gets the default call profile
+# (app/session/call_profiles.py), and it runs every scenario in this folder against it. Paths here
+# are relative to this file.
+
+# The suite starts its own agent for each run. It runs it with the project's Python, since the
+# pipecat tool's own Python doesn't have the app's dependencies.
+spawn: "uv run python {bot} --port {port}"
+bots_dir: ../..  # the repo root, where local.py is
+scenarios_dir: .  # this folder: entries name a file in scripted/ or simulated/
+runs_dir: ../runs/common  # each suite run writes a <timestamp>/ folder here
+# No `repeat`: each scenario runs once (a simulation, as many times as its `runs:` says), and the
+# suite exits non-zero if any run fails.
+
+suite:
+  - name: default_profile
+    bot: local.py
+    scenarios:
+      - scripted/greeting
+      - scripted/persona
+      - scripted/movies
+      - scripted/movie_chains  # fails today: see evals/README.md
+      - scripted/mid_conversation
+      - simulated/movies

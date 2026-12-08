@@ -1,0 +1,8 @@
+# The simulated caller: the LLM that plays the persona in a simulation.
+#
+# Simulations include this block (`simulator: !include ../../blocks/simulator.yaml`). Without
+# one, the caller runs on a local Ollama model. Like the judge, it's built by `openai_llm()` in
+# evals/services.py.
+factory: evals.services.openai_llm
+model: gpt-6-luna
+reasoning_effort: medium
