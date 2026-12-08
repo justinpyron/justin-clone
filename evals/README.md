@@ -19,6 +19,7 @@ evals/
   services.py      # LLM factories the blocks reference (the judge)
   blocks/          # !include fragments: the eval tool's own LLM settings (judge.yaml)
   common/          # evals for any call, whatever the line; they get the default call profile
+    suite.yaml     # suite manifest: one entry, the default call profile
     scripted/      # the caller's turns are written out
   per_line/        # evals for one phone line's call profile
     suite.yaml     # suite manifest: one entry per line
@@ -66,6 +67,20 @@ PYTHONPATH=. pipecat eval run evals/common/scripted/ -v -t 15 --logs-dir evals/r
   `local.py --port <port>` and pass `--bot-url ws://localhost:<port>/ws`.
 - Each scenario writes a `<file>__<scenario>.eval.log` decision trace to `evals/runs/adhoc/`.
 
+## Common suite
+
+`common/suite.yaml` runs every `common/` scenario once, on the default call profile (its entry
+has no runner body).
+
+```bash
+PYTHONPATH=. pipecat eval suite evals/common/suite.yaml
+```
+
+- No need to start `local.py`: the suite starts its own agent for each run, from port 7900 up.
+- It has no `repeat`, so it exits non-zero when a run fails. `movie_chains` fails today, so
+  this suite does too.
+- Each suite run writes `evals/runs/common/<timestamp>/`.
+
 ## Per-line suite
 
 Each phone number has its own call profile (`app/session/call_profiles.py`): the mode the call
@@ -105,5 +120,4 @@ PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
 
 ## Not built yet
 
-Simulated callers, audio mode, and a suite for `common/`. The weather tool is a stub and has no
-evals.
+Simulated callers and audio mode. The weather tool is a stub and has no evals.
