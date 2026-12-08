@@ -7,7 +7,9 @@ Then open http://localhost:7860/client and click Connect to talk to the agent in
 The same server accepts the eval harness at ws://localhost:7860/ws.
 
 The runner calls `bot()` once for each connection. Local sessions have no dialed number, so they
-get the default call profile (app/session/call_profiles.py).
+get the default call profile (app/session/call_profiles.py). To give eval sessions a number's
+profile, pass `--runner-body` a YAML file holding e.g. `to_number: "+15555550101"`. Quote the
+number, or YAML reads it as an integer. Browser sessions don't read this file.
 """
 
 import braintrust
