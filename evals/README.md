@@ -9,8 +9,8 @@ They talk to a live LLM and a running agent, so they are not deterministic and a
 `local.py` serves the agent with Pipecat's dev runner. The `pipecat eval` harness connects to it
 at `ws://localhost:7860/ws`, plays the caller, and checks what the agent does. Everything here is
 text mode: the caller's turns are sent as text and TTS is skipped. A judge LLM (OpenAI
-`gpt-6-luna`) grades the natural-language `eval:` criteria. Runs are traced to the
-`justin-clone-dev` Braintrust project, since they go through `local.py`.
+`gpt-6.1-terra`, medium reasoning) grades the natural-language `eval:` criteria. Runs are traced
+to the `justin-clone-dev` Braintrust project, since they go through `local.py`.
 
 ## Layout
 
@@ -28,7 +28,8 @@ evals/
 
 A scenario's kind lives in its file: `turns:` makes it scripted, `persona:` simulated. Each
 scope folder keeps the kinds apart in `scripted/` and `simulated/`, and its suite runs both.
-Scenario files pull in a block with e.g. `judge: !include ../../blocks/judge.yaml`.
+Scenario files pull in a block with e.g. `judge: !include ../../blocks/judge.yaml`. Only files
+that use the judge need it: those with an `eval:` criterion, and every simulation.
 
 | `common/scripted/` file | Covers |
 |---|---|

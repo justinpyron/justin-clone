@@ -1,8 +1,14 @@
-# The LLM that judges each `eval:` criterion: OpenAI's cheap gpt-6-luna, built by the factory in
-# evals/services.py (which reads OPENAI_API_KEY from .env). Only the yes/no verdict is read, so
-# reasoning is off. Raise `reasoning_effort` (low, medium, ...) if its verdicts turn out unreliable.
+# The judge: the LLM that grades each `eval:` criterion.
+#
+# Scenario files that use the judge include this block (`judge: !include ../../blocks/judge.yaml`),
+# so it's set in one place. That's any file with an `eval:` criterion, and every simulation. A
+# file without a `judge:` block that needs one gets a local Ollama model.
+#
+# Pipecat builds only Ollama by name. For any other provider it calls `factory`, a Python
+# function: here `judge()` in evals/services.py, which builds an OpenAI LLM from the settings
+# below and your OPENAI_API_KEY.
 eval:
   factory: evals.services.judge
-  model: gpt-6-luna
+  model: gpt-6.1-terra
   extra:
-    reasoning_effort: none
+    reasoning_effort: medium  # none, low, medium, high, xhigh or max
