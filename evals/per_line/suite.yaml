@@ -17,10 +17,10 @@ suite:
     bot: local.py
     runner_body:
       data: { to_number: "+15555550100" }  # quoted, or YAML reads it as an integer
-    scenarios: [scripted/movies_line]
+    scenarios: [scripted/movies_line, simulated/movies_line]
 
   - name: weather_line
     bot: local.py
     runner_body:
       data: { to_number: "+15555550101" }
-    scenarios: [scripted/weather_line]
+    scenarios: [scripted/weather_line, simulated/weather_line]

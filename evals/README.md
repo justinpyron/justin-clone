@@ -12,25 +12,32 @@ text mode: the caller's turns are sent as text and TTS is skipped. A judge LLM (
 `gpt-6.1-terra`, medium reasoning) grades the natural-language `eval:` criteria. Runs are traced
 to the `justin-clone-dev` Braintrust project, since they go through `local.py`.
 
+There are two kinds of scenario. A scripted one writes the caller's turns out and checks what the
+agent does after each. A simulated one gives an LLM (`gpt-6-luna`, medium reasoning) a persona
+and a goal; it talks to the agent in its own words until it hangs up, and the judge then reads
+the whole conversation, tool calls included, and decides whether the agent got the job done.
+
 ## Layout
 
 ```
 evals/
-  services.py      # LLM factories the blocks reference (the judge)
-  blocks/          # !include fragments: the eval tool's own LLM settings (judge.yaml)
+  services.py      # the LLM factory the blocks reference
+  blocks/          # !include fragments: the judge's and the simulated caller's LLMs
   common/          # evals for any call, whatever the line; they get the default call profile
     suite.yaml     # suite manifest: one entry, the default call profile
     scripted/      # the caller's turns are written out
   per_line/        # evals for one phone line's call profile
     suite.yaml     # suite manifest: one entry per line
     scripted/      # one file per line
+    simulated/     # one file per line
   runs/            # output: traces and logs, one folder per suite; gitignored, disposable
 ```
 
 A scenario's kind lives in its file: `turns:` makes it scripted, `persona:` simulated. Each
 scope folder keeps the kinds apart in `scripted/` and `simulated/`, and its suite runs both.
 Scenario files pull in a block with e.g. `judge: !include ../../blocks/judge.yaml`. Only files
-that use the judge need it: those with an `eval:` criterion, and every simulation.
+that use the judge need it: those with an `eval:` criterion, and every simulation. Simulations
+also include `simulator: !include ../../blocks/simulator.yaml`.
 
 | `common/scripted/` file | Covers |
 |---|---|
@@ -87,8 +94,8 @@ Each phone number has its own call profile (`app/session/call_profiles.py`): the
 starts in, and its STT, LLM and TTS. `per_line/suite.yaml` tests each line against its own
 profile. An entry's `runner_body` sets the line's `to_number`, so the agent it starts gets that
 profile, and the entry runs the line's files from `per_line/`. Both scripted files make the
-same movie request: the movies line searches right away, and the weather line switches to
-movies mode first.
+same movie request, and both simulated files send the same caller after a 1990s sci-fi pick:
+the movies line searches right away, and the weather line switches to movies mode first.
 
 ```bash
 PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
@@ -102,8 +109,8 @@ PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
   each attempt's agent log (`.log`, which shows the profile it got), decision trace
   (`.eval.log`) and runner body (`.body.json`), numbered `__001` to `__003`.
 - `-k script` or `-k simulation` runs one kind only.
-- To add a line, add its number to `PROFILES`, a file to `per_line/scripted/`, and an entry to
-  the manifest.
+- To add a line, add its number to `PROFILES`, a file to `per_line/scripted/` and to
+  `per_line/simulated/`, and an entry to the manifest.
 
 ## Writing scenarios
 
@@ -117,7 +124,12 @@ PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
   the timeout instead of failing at once.
 - After the first failure in a turn, later failures in that turn can be knock-on effects. Trust
   the first one.
+- In a simulation, give the persona every fact the agent might ask for, or it makes them up or
+  stalls. The goal is what the caller wants; the harness already tells it to hang up once it has
+  it. `success` is the agent's side of the goal, and can name the tool calls it must make.
+- A failed simulation's conversation is in its run folder, in `logs/*.conversation.json`. Check
+  whether the agent or the caller went wrong before changing the agent.
 
 ## Not built yet
 
-Simulated callers and audio mode. The weather tool is a stub and has no evals.
+Audio mode. The weather tool is a stub and has no evals.

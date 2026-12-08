@@ -5,10 +5,9 @@
 # file without a `judge:` block that needs one gets a local Ollama model.
 #
 # Pipecat builds only Ollama by name. For any other provider it calls `factory`, a Python
-# function: here `judge()` in evals/services.py, which builds an OpenAI LLM from the settings
+# function: here `openai_llm()` in evals/services.py, which builds an OpenAI LLM from the settings
 # below and your OPENAI_API_KEY.
 eval:
-  factory: evals.services.judge
+  factory: evals.services.openai_llm
   model: gpt-6.1-terra
-  extra:
-    reasoning_effort: medium  # none, low, medium, high, xhigh or max
+  reasoning_effort: medium  # none, low, medium, high, xhigh or max

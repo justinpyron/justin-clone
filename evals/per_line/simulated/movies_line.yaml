@@ -1,0 +1,20 @@
+name: movies_line
+
+# Runs against the movies line (its number is in evals/per_line/suite.yaml). An LLM plays the
+# caller below and talks to the agent until it hangs up. The judge then reads the conversation,
+# with the agent's tool calls, and decides `success`. weather_line.yaml sends the same caller to
+# the weather line.
+
+judge: !include ../../blocks/judge.yaml
+simulator: !include ../../blocks/simulator.yaml
+
+scenarios:
+  - name: movie_night
+    persona: |
+      Sam, looking for a movie to watch tonight. Loves 1990s sci-fi and has no other
+      preferences: any well-reviewed one will do. Answers one question at a time, briefly.
+    goal: "Get a recommendation for a 1990s sci-fi movie."
+    success: >-
+      the agent searched for movies (a discover_movies call) and recommended at least one
+      sci-fi movie released in the 1990s
+    max_turns: 6  # a recommendation takes two or three; more means the agent is stuck
