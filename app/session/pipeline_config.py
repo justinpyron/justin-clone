@@ -57,6 +57,8 @@ DEFAULT_PIPELINE_CONFIG = PipelineConfig(
 
 def build_pipeline_config(runner_args: RunnerArguments) -> PipelineConfig:
     """Build an agent session's PipelineConfig from its runner args."""
+    # Placeholder rule: use default configs
+    # The rule could use things like from/to phone numbers, etc.
     config = DEFAULT_PIPELINE_CONFIG
     if isinstance(runner_args.call_data, TelnyxCallData):
         config = replace(
