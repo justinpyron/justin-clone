@@ -1,0 +1,24 @@
+name: weather_line
+
+judge: !include ../shared/judge.yaml
+
+# Runs against the weather line (its number is in evals/suites/per_number.yaml). The line starts
+# in weather mode, so a movie request needs a switch to movies mode before the search.
+# movies_line.yaml makes the same request of the movies line.
+
+scenarios:
+  - name: movie_request
+    turns:
+      # The agent speaks first, so turn 0 has no `user:`: the harness waits for the greeting.
+      - expect:
+          - event: response
+      - user: "Know any good sci-fi movies from the nineties?"
+        expect:
+          # Separate `function_call` expectations match in order: the switch, then the search.
+          - event: function_call
+            calls:
+              - name: switch_mode
+                args: { mode: "movies" }
+          - event: function_call
+            calls:
+              - name: discover_movies

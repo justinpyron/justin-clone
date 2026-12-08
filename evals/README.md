@@ -17,8 +17,11 @@ text mode: the caller's turns are sent as text and TTS is skipped. A judge LLM (
 ```
 evals/
   services.py      # factories the scenario files reference (the judge LLM)
+  suites/
+    per_number.yaml  # suite manifest: one entry per phone line
   scenarios/
     scripted/      # the caller's turns are written out
+    per_number/    # one file per phone line, run by suites/per_number.yaml
     shared/        # !include fragments (judge.yaml); no `name:`, so directory runs skip them
   runs/            # output: traces and logs; gitignored, disposable
 ```
@@ -58,6 +61,29 @@ PYTHONPATH=. pipecat eval run evals/scenarios/scripted/ -v -t 15 --logs-dir eval
   `local.py --port <port>` and pass `--bot-url ws://localhost:<port>/ws`.
 - Each scenario writes a `<file>__<scenario>.eval.log` decision trace to `evals/runs/adhoc/`.
 
+## Per-number suite
+
+Each phone number has its own call profile (`app/session/call_profiles.py`): the mode the call
+starts in, and its STT, LLM and TTS. `suites/per_number.yaml` tests each line against its own
+profile. An entry's `runner_body` sets the line's `to_number`, so the agent it starts gets that
+profile, and the entry runs the line's file from `scenarios/per_number/`. Both files make the
+same movie request: the movies line searches right away, and the weather line switches to
+movies mode first.
+
+```bash
+PYTHONPATH=. pipecat eval suite evals/suites/per_number.yaml
+```
+
+- No need to start `local.py`: the suite starts its own agent for each run, from port 7900 up.
+- `-p weather_line` runs one line only.
+- `repeat: 3` runs each scenario 3 times. The suite then reports a pass rate per scenario (e.g.
+  2/3) and always exits 0, even when a run fails. `-r <n>` overrides it.
+- Each suite run writes `evals/runs/per_number/<timestamp>/`: `results.jsonl`, and in `logs/`
+  each attempt's agent log (`.log`, which shows the profile it got), decision trace
+  (`.eval.log`) and runner body (`.body.json`), numbered `__001` to `__003`.
+- To add a line, add its number to `PROFILES`, a file to `scenarios/per_number/`, and an entry
+  to the manifest.
+
 ## Writing scenarios
 
 - A file's `name:` matches its filename. A scenario's ID is `<file>/<scenario>`.
@@ -73,5 +99,5 @@ PYTHONPATH=. pipecat eval run evals/scenarios/scripted/ -v -t 15 --logs-dir eval
 
 ## Not built yet
 
-Simulated callers, audio mode, and a suite manifest (`pipecat eval suite`). The weather tool is a
-stub and has no evals.
+Simulated callers, audio mode, and a suite for the scripted scenarios. The weather tool is a stub
+and has no evals.

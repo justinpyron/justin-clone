@@ -1,0 +1,21 @@
+name: movies_line
+
+judge: !include ../shared/judge.yaml
+
+# Runs against the movies line (its number is in evals/suites/per_number.yaml). The line starts
+# in movies mode, so a movie request goes straight to a search. weather_line.yaml makes the
+# same request of the weather line.
+
+scenarios:
+  - name: movie_request
+    turns:
+      # The agent speaks first, so turn 0 has no `user:`: the harness waits for the greeting.
+      - expect:
+          - event: response
+      # Specific enough to search on: asked a vaguer "a good sci-fi movie?", the agent asks
+      # what the caller likes first.
+      - user: "Know any good sci-fi movies from the nineties?"
+        expect:
+          - event: function_call
+            calls:
+              - name: discover_movies
