@@ -1,6 +1,6 @@
 name: movie_chains
 
-judge: !include ../shared/judge.yaml
+judge: !include ../../blocks/judge.yaml
 
 # Questions only answerable with two tool calls. Separate `function_call` expectations are
 # matched in order; calls listed together under one `calls:` match in any order.

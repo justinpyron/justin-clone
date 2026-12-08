@@ -16,17 +16,21 @@ text mode: the caller's turns are sent as text and TTS is skipped. A judge LLM (
 
 ```
 evals/
-  services.py      # factories the scenario files reference (the judge LLM)
-  suites/
-    per_number.yaml  # suite manifest: one entry per phone line
-  scenarios/
+  services.py      # LLM factories the blocks reference (the judge)
+  blocks/          # !include fragments: the eval tool's own LLM settings (judge.yaml)
+  common/          # evals for any call, whatever the line; they get the default call profile
     scripted/      # the caller's turns are written out
-    per_number/    # one file per phone line, run by suites/per_number.yaml
-    shared/        # !include fragments (judge.yaml); no `name:`, so directory runs skip them
-  runs/            # output: traces and logs; gitignored, disposable
+  per_line/        # evals for one phone line's call profile
+    suite.yaml     # suite manifest: one entry per line
+    scripted/      # one file per line
+  runs/            # output: traces and logs, one folder per suite; gitignored, disposable
 ```
 
-| Scripted file | Covers |
+A scenario's kind lives in its file: `turns:` makes it scripted, `persona:` simulated. Each
+scope folder keeps the kinds apart in `scripted/` and `simulated/`, and its suite runs both.
+Scenario files pull in a block with e.g. `judge: !include ../../blocks/judge.yaml`.
+
+| `common/scripted/` file | Covers |
 |---|---|
 | `greeting.yaml` | The agent speaks first and says it is an AI clone; it answers a hello. |
 | `persona.yaml` | Admits to being an AI clone and holds up under pressure; replies are fit to be spoken. |
@@ -52,7 +56,7 @@ uv run python local.py
 Terminal 2, the scenarios:
 
 ```bash
-PYTHONPATH=. pipecat eval run evals/scenarios/scripted/ -v -t 15 --logs-dir evals/runs/adhoc
+PYTHONPATH=. pipecat eval run evals/common/scripted/ -v -t 15 --logs-dir evals/runs/adhoc
 ```
 
 - `PYTHONPATH=.` lets the harness import `evals/services.py`.
@@ -61,28 +65,29 @@ PYTHONPATH=. pipecat eval run evals/scenarios/scripted/ -v -t 15 --logs-dir eval
   `local.py --port <port>` and pass `--bot-url ws://localhost:<port>/ws`.
 - Each scenario writes a `<file>__<scenario>.eval.log` decision trace to `evals/runs/adhoc/`.
 
-## Per-number suite
+## Per-line suite
 
 Each phone number has its own call profile (`app/session/call_profiles.py`): the mode the call
-starts in, and its STT, LLM and TTS. `suites/per_number.yaml` tests each line against its own
+starts in, and its STT, LLM and TTS. `per_line/suite.yaml` tests each line against its own
 profile. An entry's `runner_body` sets the line's `to_number`, so the agent it starts gets that
-profile, and the entry runs the line's file from `scenarios/per_number/`. Both files make the
+profile, and the entry runs the line's files from `per_line/`. Both scripted files make the
 same movie request: the movies line searches right away, and the weather line switches to
 movies mode first.
 
 ```bash
-PYTHONPATH=. pipecat eval suite evals/suites/per_number.yaml
+PYTHONPATH=. pipecat eval suite evals/per_line/suite.yaml
 ```
 
 - No need to start `local.py`: the suite starts its own agent for each run, from port 7900 up.
 - `-p weather_line` runs one line only.
 - `repeat: 3` runs each scenario 3 times. The suite then reports a pass rate per scenario (e.g.
   2/3) and always exits 0, even when a run fails. `-r <n>` overrides it.
-- Each suite run writes `evals/runs/per_number/<timestamp>/`: `results.jsonl`, and in `logs/`
+- Each suite run writes `evals/runs/per_line/<timestamp>/`: `results.jsonl`, and in `logs/`
   each attempt's agent log (`.log`, which shows the profile it got), decision trace
   (`.eval.log`) and runner body (`.body.json`), numbered `__001` to `__003`.
-- To add a line, add its number to `PROFILES`, a file to `scenarios/per_number/`, and an entry
-  to the manifest.
+- `-k script` or `-k simulation` runs one kind only.
+- To add a line, add its number to `PROFILES`, a file to `per_line/scripted/`, and an entry to
+  the manifest.
 
 ## Writing scenarios
 
@@ -99,5 +104,5 @@ PYTHONPATH=. pipecat eval suite evals/suites/per_number.yaml
 
 ## Not built yet
 
-Simulated callers, audio mode, and a suite for the scripted scenarios. The weather tool is a stub
-and has no evals.
+Simulated callers, audio mode, and a suite for `common/`. The weather tool is a stub and has no
+evals.

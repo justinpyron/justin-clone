@@ -1,4 +1,4 @@
-# The per-number suite. Each entry is one phone line: its runner body sets the dialed number, so
+# The per-line suite. Each entry is one phone line: its runner body sets the dialed number, so
 # the agent gets that number's call profile (app/session/call_profiles.py), and the entry runs
 # that line's scenarios against it. Paths here are relative to this file.
 
@@ -6,8 +6,8 @@
 # pipecat tool's own Python doesn't have the app's dependencies.
 spawn: "uv run python {bot} --port {port}"
 bots_dir: ../..  # the repo root, where local.py is
-scenarios_dir: ../scenarios/per_number
-runs_dir: ../runs/per_number  # each suite run writes a <timestamp>/ folder here
+scenarios_dir: .  # this folder: entries name a file in scripted/ or simulated/
+runs_dir: ../runs/per_line  # each suite run writes a <timestamp>/ folder here
 # Run each scenario 3 times. With a repeat, the suite reports each scenario's pass rate (e.g.
 # 2/3) instead of a verdict, and always exits 0, even when a run fails.
 repeat: 3
@@ -17,10 +17,10 @@ suite:
     bot: local.py
     runner_body:
       data: { to_number: "+15555550100" }  # quoted, or YAML reads it as an integer
-    scenarios: [movies_line]
+    scenarios: [scripted/movies_line]
 
   - name: weather_line
     bot: local.py
     runner_body:
       data: { to_number: "+15555550101" }
-    scenarios: [weather_line]
+    scenarios: [scripted/weather_line]

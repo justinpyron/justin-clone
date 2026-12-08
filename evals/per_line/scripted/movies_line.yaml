@@ -1,8 +1,8 @@
 name: movies_line
 
-judge: !include ../shared/judge.yaml
+judge: !include ../../blocks/judge.yaml
 
-# Runs against the movies line (its number is in evals/suites/per_number.yaml). The line starts
+# Runs against the movies line (its number is in evals/per_line/suite.yaml). The line starts
 # in movies mode, so a movie request goes straight to a search. weather_line.yaml makes the
 # same request of the weather line.
 
