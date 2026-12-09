@@ -26,6 +26,7 @@ from pipecat.services.anthropic.llm import AnthropicLLMService
 from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.flux.tts import DeepgramFluxTTSService
+from pipecat.services.elevenlabs.dialogue.tts import ElevenLabsDialogueTTSService
 from pipecat.services.llm_service import LLMService
 from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.services.stt_service import STTService
@@ -121,6 +122,14 @@ def create_tts(config: TTSConfig) -> TTSService:
             return CartesiaTTSService(
                 api_key=os.environ["CARTESIA_API_KEY"],
                 settings=CartesiaTTSService.Settings(model=config.model, voice=config.voice),
+            )
+        case "elevenlabs":
+            # The Text-to-Dialogue service: ElevenLabs serves Eleven v3 and v4 models only there.
+            return ElevenLabsDialogueTTSService(
+                api_key=os.environ["ELEVENLABS_API_KEY"],
+                settings=ElevenLabsDialogueTTSService.Settings(
+                    model=config.model, voice=config.voice
+                ),
             )
     raise ValueError(f"Unknown TTS provider: {config.provider}")
 

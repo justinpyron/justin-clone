@@ -21,6 +21,7 @@ This project uses [uv](https://docs.astral.sh/uv/).
    | `DEEPGRAM_API_KEY` | Speech-to-text |
    | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | LLMs. OpenAI also runs the evals' judge and simulated caller. |
    | `CARTESIA_API_KEY` | Text-to-speech in Justin's voice |
+   | `ELEVENLABS_API_KEY` | Optional. Text-to-speech with ElevenLabs instead. |
    | `TMDB_API_TOKEN`, `OPENWEATHERMAP_API_KEY` | Movie and weather tools |
    | `TELNYX_API_KEY` | Hanging up phone calls |
    | `BRAINTRUST_API_KEY` | Tracing |
